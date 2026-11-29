@@ -1,22 +1,24 @@
-node_modules
-dist
-site
-character-mocap-site.zip
-.env
-public/wasm
-public/models
+# Only what is needed to build and run the project is kept here.
+# Everything below stays on this machine.
 
-tools/venv
-tools/.cache
-tools/.python
-tools/Hunyuan3D-2GP
+# Work in progress: reference pictures, test recordings, old versions
+wip/
+archive/
 
-character-mocap-update.zip
+# Backups of the models taken before a change
+*.before-*
 
-# Over GitHub's 100 MB file limit (kept on this machine only)
-characters/loveheart/loveheart.glb
-characters/vanduude/vanduude-lowpoly-reedit.blend
-characters/vanduude/vanduude-lowpoly-ver1.glb
-characters/vanduude/vanduude-lowpoly-reedit.blend1
-characters/vanduude/vanduude-lowpoly-reedit.blend2
-characters/vanduude/vanduude-lowpoly-uv_overlap.glb
+# Other people's live chat and names, recorded from TikTok
+tiktok-reader/logs/
+
+# The speech model: download vosk-model-small-en-us-0.15 from
+# https://alphacephei.com/vosk/models and unzip it into voice-keys/models/
+voice-keys/models/
+
+# Runway pictures that docs/runway/build.py makes again, and the clip,
+# which is kept as app/public/clips/galaxy.mp4
+docs/runway/*/start.png
+docs/runway/*/end.png
+docs/runway/galaxy/anim_galaxy.mp4
+
+__pycache__/

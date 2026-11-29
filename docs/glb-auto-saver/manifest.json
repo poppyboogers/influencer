@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "GLB Auto Saver",
+  "version": "1.0.0",
+  "description": "Auto-download visible GLB requests from DevTools Network.",
+  "permissions": ["downloads"],
+  "devtools_page": "devtools.html"
+}

@@ -1,0 +1,4 @@
+vosk
+sounddevice
+soundfile
+numpy

@@ -1,0 +1,80 @@
+{
+  "settings": {
+    "voice_pack": "glitchy-service-bot",
+    "game_process": "StarCitizen.exe",
+    "game_window_title": "Star Citizen",
+    "wake_word": "",
+    "min_confidence": 0.75,
+    "command_gap_seconds": 1.0,
+    "tap_seconds": 0.08,
+    "volume": 1.0,
+    "input_device": null,
+    "output_device": null,
+    "beep_when_no_clip": true
+  },
+
+  "meta": {
+    "stop listening": "pause",
+    "start listening": "resume",
+    "correction power on": ["power", "on"],
+    "correction power off": ["power", "off"],
+    "correction engines on": ["engines", "on"],
+    "correction engines off": ["engines", "off"],
+    "correction shields on": ["shields", "on"],
+    "correction shields off": ["shields", "off"],
+    "correction weapons on": ["weapons", "on"],
+    "correction weapons off": ["weapons", "off"],
+    "correction gear down": ["gear", "down"],
+    "correction gear up": ["gear", "up"]
+  },
+
+  "commands": [
+    { "say": ["power on"], "event": "power_on", "key": "u", "state": ["power", "on"], "already": "power_already_on" },
+    { "say": ["power off"], "event": "power_off", "key": "u", "state": ["power", "off"], "already": "power_already_off" },
+    { "say": ["flight ready"], "event": "flight_ready", "key": "ralt+r" },
+    { "say": ["engines on"], "event": "engines_on", "key": "i", "state": ["engines", "on"], "already": "engines_already_on" },
+    { "say": ["engines off"], "event": "engines_off", "key": "i", "state": ["engines", "off"], "already": "engines_already_off" },
+    { "say": ["shields on"], "event": "shields_on", "key": "o", "state": ["shields", "on"], "already": "shields_already_on" },
+    { "say": ["shields off"], "event": "shields_off", "key": "o", "state": ["shields", "off"], "already": "shields_already_off" },
+    { "say": ["weapons on"], "event": "weapons_on", "key": "p", "state": ["weapons", "on"], "already": "weapons_already_on" },
+    { "say": ["weapons off"], "event": "weapons_off", "key": "p", "state": ["weapons", "off"], "already": "weapons_already_off" },
+    { "say": ["power to weapons"], "event": "weapons_power", "key": "f5" },
+    { "say": ["power to engines"], "event": "engines_power", "key": "f6" },
+    { "say": ["power to shields"], "event": "shields_power", "key": "f7" },
+    { "say": ["reset power"], "event": "power_reset", "key": "f8" },
+
+    { "say": ["gear down", "landing gear down"], "event": "gear_down", "key": "n", "state": ["gear", "down"], "already": "gear_already_down" },
+    { "say": ["gear up", "landing gear up"], "event": "gear_up", "key": "n", "state": ["gear", "up"], "already": "gear_already_up" },
+    { "say": ["request landing", "request clearance"], "event": "atc", "key": "lalt+n" },
+    { "say": ["auto land"], "event": "autoland", "key": "n", "hold": 1.0 },
+    { "say": ["master mode", "switch mode"], "event": "master_mode", "key": "b", "hold": 0.8 },
+    { "say": ["engage quantum"], "event": "quantum", "key": "mouse_left", "hold": 1.5 },
+    { "say": ["boost"], "event": "boost", "key": "lshift", "hold": 2.0, "audio_cooldown": 8 },
+    { "say": ["space brake"], "event": "brake", "key": "x", "hold": 1.5, "audio_cooldown": 8 },
+    { "say": ["decouple", "couple"], "event": "coupled", "key": "c", "note": "your file says Left Alt+C (verify); the Alpha 4.10.2 list has C for decoupled and Left Alt+C for cruise" },
+    { "say": ["vertical mode"], "event": "vtol", "key": "k" },
+    { "say": ["toggle lights", "headlights"], "event": "lights", "key": "l" },
+    { "say": ["request docking"], "event": "dock", "key": "ralt+n" },
+    { "say": ["star map", "open map"], "event": "map", "key": "f2" },
+
+    { "say": ["operator mode"], "event": "operator", "key": "mouse_middle" },
+    { "say": ["deploy noise"], "event": "noise", "key": "j" },
+    { "say": ["deploy decoy"], "event": "decoy", "key": "h" },
+    { "say": ["scan mode", "scanning mode"], "event": "scan_mode", "key": "v" },
+    { "say": ["radar ping"], "event": "ping", "key": "tab", "hold": 0.6 },
+    { "say": ["select target", "lock target"], "event": "target", "key": "t" },
+
+    { "say": ["mining mode"], "event": "mining_mode", "key": "m" },
+    { "say": ["mining laser"], "event": "mining_laser", "key": "mouse_left" },
+    { "say": ["switch laser"], "event": "mining_switch", "key": "lalt+mouse_left", "note": "your file says Right mouse (verify); the Alpha 4.10.2 list has Left Alt+Left Click" },
+    { "say": ["module one"], "event": "module_1", "key": "lalt+1" },
+    { "say": ["module two"], "event": "module_2", "key": "lalt+2" },
+    { "say": ["module three"], "event": "module_3", "key": "lalt+3" },
+    { "say": ["jettison cargo"], "event": "jettison", "key": "lalt+j" },
+    { "say": ["salvage mode"], "event": "salvage", "key": "m" },
+
+    { "say": ["exit seat"], "event": "exit", "key": "y", "hold": 0.6 },
+    { "say": ["emergency exit now"], "event": "emergency_exit", "key": "lshift+u", "priority": true },
+    { "say": ["eject eject eject"], "event": "eject", "key": "ralt+y", "priority": true, "enabled": false }
+  ]
+}

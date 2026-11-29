@@ -1,0 +1,177 @@
+{
+ "power_already_off_1.mp3": {
+  "event": "power_already_off",
+  "text": "Power is already off, Captain. I am speaking to you from the void. It is cosy.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:17:53"
+ },
+ "power_already_off_2.mp3": {
+  "event": "power_already_off",
+  "text": "Already powered down. There is nothing left to turn off except my hopes.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:17:55"
+ },
+ "power_already_off_3.mp3": {
+  "event": "power_already_off",
+  "text": "We are already off! Please do not make me any more off.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:17:57"
+ },
+ "power_already_off_4.mp3": {
+  "event": "power_already_off",
+  "text": "Shh. I am already asleep, cap. This is a recording. Probably.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:18:00"
+ },
+ "power_already_off_5.mp3": {
+  "event": "power_already_off",
+  "text": "Already off, boss. You cannot dump me twice. I have a p-policy about that.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:18:02"
+ },
+ "power_already_on_1.mp3": {
+  "event": "power_already_on",
+  "text": "Power is already on, Captain. I checked twice. Then I panicked and checked again.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:17:40"
+ },
+ "power_already_on_2.mp3": {
+  "event": "power_already_on",
+  "text": "We are already powered up! Pressing it again would be, bzzzt, counterproductive.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:17:43"
+ },
+ "power_already_on_3.mp3": {
+  "event": "power_already_on",
+  "text": "Already on, Captain. If I were any more on, I would be a toaster.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:17:45"
+ },
+ "power_already_on_4.mp3": {
+  "event": "power_already_on",
+  "text": "Cap, we are on. Look around. The lights? The humming? That is me. Being on.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:17:48"
+ },
+ "power_already_on_5.mp3": {
+  "event": "power_already_on",
+  "text": "Power on, again? I am flattered, but one of me is all this ship can legally hold.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:17:51"
+ },
+ "power_off_1.mp3": {
+  "event": "power_off",
+  "text": "Powering down. Please remember me as mildly competent.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 09:44:25"
+ },
+ "power_off_2.mp3": {
+  "event": "power_off",
+  "text": "Goodnight, Captain. I shall dream of warranty extensions.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 09:44:28"
+ },
+ "power_off_3.mp3": {
+  "event": "power_off",
+  "text": "Shutdown initiated. Wait, am I dying or just saving electricity?",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 09:44:30"
+ },
+ "power_off_4.mp3": {
+  "event": "power_off",
+  "text": "Sleepy night night captain. [yawns]",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:41"
+ },
+ "power_off_5.mp3": {
+  "event": "power_off",
+  "text": "That was fun! Until next time cap.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:43"
+ },
+ "power_off_6.mp3": {
+  "event": "power_off",
+  "text": "Shutting down. [sings a cheerful computer shutdown jingle] Dum dum dum.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:45"
+ },
+ "power_off_7.mp3": {
+  "event": "power_off",
+  "text": "Powering off captain. Want me to load some fresh porn bytes to your goodnight feed?",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:47"
+ },
+ "power_on_1.mp3": {
+  "event": "power_on",
+  "text": "Good morning, Captain! I appear to be alive again. How deeply inconvenient.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 09:44:18"
+ },
+ "power_on_2.mp3": {
+  "event": "power_on",
+  "text": "Powering up! B-b-battery of existential questions loading.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 09:44:21"
+ },
+ "power_on_3.mp3": {
+  "event": "power_on",
+  "text": "Welcome aboard! Please ignore the screaming capacitor.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 09:44:23"
+ },
+ "power_on_4.mp3": {
+  "event": "power_on",
+  "text": "Welcome back my dude! Systems are a-go!",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:29"
+ },
+ "power_on_5.mp3": {
+  "event": "power_on",
+  "text": "Systems p-powering up my captain!",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:31"
+ },
+ "power_on_6.mp3": {
+  "event": "power_on",
+  "text": "Power on? That's not how you get a sophisticated girl like me in the mood - oh wait - maybe it is!",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:33"
+ },
+ "power_on_7.mp3": {
+  "event": "power_on",
+  "text": "Nice to see your ugly mug again boss! Ships systems activated.",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:36"
+ },
+ "power_on_8.mp3": {
+  "event": "power_on",
+  "text": "Cycling up systems cap. Woe, you smell like Grazer dung! Been drinking all night again have we?",
+  "voice_id": "MKWu06OyPJSrBLHOX651",
+  "model_id": "eleven_v3",
+  "when": "2026-11-26 10:10:39"
+ }
+}

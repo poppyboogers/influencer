@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "TikTok LIVE chat reader (local)",
+  "version": "0.1.0",
+  "description": "Reads chat lines and gifts from an open TikTok LIVE page and reports them to a program on this computer. Sends nothing anywhere else.",
+  "host_permissions": ["http://127.0.0.1:8787/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "TikTok LIVE chat reader" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.tiktok.com/*", "http://127.0.0.1:8787/test*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

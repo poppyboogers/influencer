@@ -1,0 +1,157 @@
+{
+ "limit": 120,
+ "used": 25,
+ "note": "Set by the owner on 26 November 2026. Counts every AI voice generation, including voice design previews and redos. Do not raise without asking the owner and saying by how much.",
+ "log": [
+  {
+   "when": "2026-11-26 09:44:18",
+   "pack": "glitchy-service-bot",
+   "clip": "power_on_1.mp3",
+   "characters": 75
+  },
+  {
+   "when": "2026-11-26 09:44:21",
+   "pack": "glitchy-service-bot",
+   "clip": "power_on_2.mp3",
+   "characters": 58
+  },
+  {
+   "when": "2026-11-26 09:44:23",
+   "pack": "glitchy-service-bot",
+   "clip": "power_on_3.mp3",
+   "characters": 54
+  },
+  {
+   "when": "2026-11-26 09:44:25",
+   "pack": "glitchy-service-bot",
+   "clip": "power_off_1.mp3",
+   "characters": 54
+  },
+  {
+   "when": "2026-11-26 09:44:28",
+   "pack": "glitchy-service-bot",
+   "clip": "power_off_2.mp3",
+   "characters": 57
+  },
+  {
+   "when": "2026-11-26 09:44:30",
+   "pack": "glitchy-service-bot",
+   "clip": "power_off_3.mp3",
+   "characters": 64
+  },
+  {
+   "when": "2026-11-26 10:10:29",
+   "pack": "glitchy-service-bot",
+   "clip": "power_on_4.mp3",
+   "characters": 39
+  },
+  {
+   "when": "2026-11-26 10:10:31",
+   "pack": "glitchy-service-bot",
+   "clip": "power_on_5.mp3",
+   "characters": 33
+  },
+  {
+   "when": "2026-11-26 10:10:33",
+   "pack": "glitchy-service-bot",
+   "clip": "power_on_6.mp3",
+   "characters": 98
+  },
+  {
+   "when": "2026-11-26 10:10:36",
+   "pack": "glitchy-service-bot",
+   "clip": "power_on_7.mp3",
+   "characters": 62
+  },
+  {
+   "when": "2026-11-26 10:10:39",
+   "pack": "glitchy-service-bot",
+   "clip": "power_on_8.mp3",
+   "characters": 95
+  },
+  {
+   "when": "2026-11-26 10:10:41",
+   "pack": "glitchy-service-bot",
+   "clip": "power_off_4.mp3",
+   "characters": 35
+  },
+  {
+   "when": "2026-11-26 10:10:43",
+   "pack": "glitchy-service-bot",
+   "clip": "power_off_5.mp3",
+   "characters": 34
+  },
+  {
+   "when": "2026-11-26 10:10:45",
+   "pack": "glitchy-service-bot",
+   "clip": "power_off_6.mp3",
+   "characters": 71
+  },
+  {
+   "when": "2026-11-26 10:10:47",
+   "pack": "glitchy-service-bot",
+   "clip": "power_off_7.mp3",
+   "characters": 83
+  },
+  {
+   "when": "2026-11-26 10:17:40",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_on_1.mp3",
+   "characters": 81
+  },
+  {
+   "when": "2026-11-26 10:17:43",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_on_2.mp3",
+   "characters": 80
+  },
+  {
+   "when": "2026-11-26 10:17:45",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_on_3.mp3",
+   "characters": 65
+  },
+  {
+   "when": "2026-11-26 10:17:48",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_on_4.mp3",
+   "characters": 75
+  },
+  {
+   "when": "2026-11-26 10:17:51",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_on_5.mp3",
+   "characters": 81
+  },
+  {
+   "when": "2026-11-26 10:17:53",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_off_1.mp3",
+   "characters": 78
+  },
+  {
+   "when": "2026-11-26 10:17:55",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_off_2.mp3",
+   "characters": 72
+  },
+  {
+   "when": "2026-11-26 10:17:57",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_off_3.mp3",
+   "characters": 55
+  },
+  {
+   "when": "2026-11-26 10:18:00",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_off_4.mp3",
+   "characters": 61
+  },
+  {
+   "when": "2026-11-26 10:18:02",
+   "pack": "glitchy-service-bot",
+   "clip": "power_already_off_5.mp3",
+   "characters": 74
+  }
+ ]
+}

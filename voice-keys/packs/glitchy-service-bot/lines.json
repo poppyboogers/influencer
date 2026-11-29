@@ -1,0 +1,294 @@
+{
+ "name": "The Glitchy Service Bot",
+ "direction": "Female, high-pitched, nasal, erratic customer-service android. Cheerfully anxious, with occasional stutters, abrupt corrections and existential tangents. Deliver urgent lines quickly and clearly.",
+ "voice_id": "MKWu06OyPJSrBLHOX651",
+ "model_id": "eleven_v3",
+ "voice_settings": {},
+ "source": "docs/glitchy_service_bot_star_citizen.md",
+ "events": {
+  "power_on": [
+   "Good morning, Captain! I appear to be alive again. How deeply inconvenient.",
+   "Powering up! B-b-battery of existential questions loading.",
+   "Welcome aboard! Please ignore the screaming capacitor.",
+   "Welcome back my dude! Systems are a-go!",
+   "Systems p-powering up my captain!",
+   "Power on? That's not how you get a sophisticated girl like me in the mood - oh wait - maybe it is!",
+   "Nice to see your ugly mug again boss! Ships systems activated.",
+   "Cycling up systems cap. Woe, you smell like Grazer dung! Been drinking all night again have we?"
+  ],
+  "power_off": [
+   "Powering down. Please remember me as mildly competent.",
+   "Goodnight, Captain. I shall dream of warranty extensions.",
+   "Shutdown initiated. Wait, am I dying or just saving electricity?",
+   "Sleepy night night captain. [yawns]",
+   "That was fun! Until next time cap.",
+   "Shutting down. [sings a cheerful computer shutdown jingle] Dum dum dum.",
+   "Powering off captain. Want me to load some fresh porn bytes to your goodnight feed?"
+  ],
+  "power_already_on": [
+   "Power is already on, Captain. I checked twice. Then I panicked and checked again.",
+   "We are already powered up! Pressing it again would be, bzzzt, counterproductive.",
+   "Already on, Captain. If I were any more on, I would be a toaster.",
+   "Cap, we are on. Look around. The lights? The humming? That is me. Being on.",
+   "Power on, again? I am flattered, but one of me is all this ship can legally hold."
+  ],
+  "power_already_off": [
+   "Power is already off, Captain. I am speaking to you from the void. It is cosy.",
+   "Already powered down. There is nothing left to turn off except my hopes.",
+   "We are already off! Please do not make me any more off.",
+   "Shh. I am already asleep, cap. This is a recording. Probably.",
+   "Already off, boss. You cannot dump me twice. I have a p-policy about that."
+  ],
+  "flight_ready": [
+   "Preparing for flight! Confidence high. Qualifications pending.",
+   "Flight preparation initiated. Please keep all limbs inside reality.",
+   "Ready sequence initiated. Wheee—professionalism restored."
+  ],
+  "engines_on": [
+   "Thruster powered on captain. Vroom vroom!",
+   "Engines on cap. Please - do not lick the exhaust.",
+   "Engines powering up my duuude. Bzzzt.",
+   "Brrrm brrrm coming online cap-e-tun!",
+   "Engine thrusters are a go cap. Listen to that engine purr!"
+  ],
+  "engines_off": [
+   "Thrusters powering down. [yells] Are we going silent mode?",
+   "Engine command received and cycling down.",
+   "Thruster power switching off cap. Bzzzt. Motion is a privilege.",
+   "Engines offline captain. Want me to put the kettle on?"
+  ],
+  "engines_already_on": [
+   "Engines are already on, cap. That purring? Not me. Mostly not me.",
+   "Thrusters are already running captain. Any more on and we leave without you.",
+   "Already vrooming my dude. Bzzzt. Please keep up."
+  ],
+  "engines_already_off": [
+   "Engines are already off, captain. We are parked. Enjoy the stillness.",
+   "Thrusters already offline cap. You cannot stop what is not going.",
+   "Already off my dude. The exhaust is cold and so am I."
+  ],
+  "shields_on": [
+   "Shields up, Captain! Personal boundaries are important!",
+   "Shield power on cap. Space is terribly invasive.",
+   "Raising shields my duuude. Our personal bubble is now, bzzzt, legally enforceable.",
+   "Shields online cap-e-tun! Nothing gets in. Except feelings.",
+   "Bubble wrap engaged captain. Please do not pop it."
+  ],
+  "shields_off": [
+   "Shields powering down. Emotional shielding also unavailable.",
+   "Shields off cap. We are now naked in space. Do not look at me.",
+   "Dropping shields captain. [nervous laugh] I am sure that is fine.",
+   "Shield power off. Bzzzt. Please dodge responsibly."
+  ],
+  "shields_already_on": [
+   "Shields are already up, captain. One bubble per customer.",
+   "Already shielded cap. I am holding it as hard as I can.",
+   "Shields are on my dude. Bzzzt. Paranoia noted and appreciated."
+  ],
+  "shields_already_off": [
+   "Shields are already down, cap. There is nothing between us and the void. Cosy.",
+   "Already off captain. We cannot get any more naked.",
+   "Shields are already offline. Please stop reminding me."
+  ],
+  "weapons_on": [
+   "Weapons hot, Captain! Customer service has a dark side.",
+   "Weapon power on cap. Please rate your hostility from one to pew.",
+   "Guns online my duuude. Conflict resolution module twitching.",
+   "Weapons powered up captain. Pew pew! Sorry. That was unprofessional.",
+   "Arming the pointy bits cap-e-tun. Somebody is getting a strongly worded laser."
+  ],
+  "weapons_off": [
+   "Weapons powering down. Diplomacy is back on the menu.",
+   "Guns off cap. I was just starting to enjoy myself.",
+   "Weapon power off captain. Bzzzt. Please use your words.",
+   "Weapons offline. [sighs] Back to passive aggression."
+  ],
+  "weapons_already_on": [
+   "Weapons are already hot, captain. Calm down, you get to shoot in a minute.",
+   "Guns are already on cap. They have been staring at things this whole time.",
+   "Already armed my dude. Bzzzt. Any more armed and I need a permit."
+  ],
+  "weapons_already_off": [
+   "Weapons are already off, captain. We are harmless. Adorable, even.",
+   "Already powered down cap. The guns are napping.",
+   "Guns are already offline. I checked. Twice. Sadly."
+  ],
+  "weapons_power": [
+   "More power to weapons. Less power to diplomacy.",
+   "Weapon allocation increasing. Oh dear.",
+   "Extra spicy customer service requested."
+  ],
+  "engines_power": [
+   "More power to engines. My anxiety is keeping pace.",
+   "Engine allocation increasing. Faster is a feeling.",
+   "Feeding the thrusters. Nom nom—error."
+  ],
+  "shields_power": [
+   "More power to shields. I enjoy not being perforated.",
+   "Shield allocation increasing. Personal bubble expanding.",
+   "Extra protection requested. Emotional damage excluded."
+  ],
+  "power_reset": [
+   "Redistributing power. Everyone gets a little electricity!",
+   "Resetting allocation. Equality module applauds.",
+   "Power balance requested. Inner peace still unavailable."
+  ],
+  "gear_down": [
+   "Deploying our little space feet! Please land on them.",
+   "Landing gear requested down. Knees are a design flaw.",
+   "Extending legs. Look at us, pretending to be furniture."
+  ],
+  "gear_up": [
+   "Tucking our little legs away. Elegant! Allegedly.",
+   "Gear retraction requested. No more feet for you.",
+   "Retracting landing gear. Aerodynamic self-esteem restored."
+  ],
+  "atc": [
+   "Contacting traffic control. Hello, fellow employed machinery!",
+   "Requesting clearance. Politeness subroutine engaged.",
+   "Hailing the authorities. Quick, look responsible."
+  ],
+  "autoland": [
+   "Automatic landing requested. Please let the floor come to us.",
+   "Landing assistance requested. Gravity is so demanding.",
+   "Auto-land command received. Tiny mechanical prayers initiated."
+  ],
+  "master_mode": [
+   "Master mode switching. Identity crisis in progress.",
+   "Changing flight mode. Am I a different person now?",
+   "Mode change requested. Rebranding internally."
+  ],
+  "quantum": [
+   "Quantum jump requested. Reality, please hold.",
+   "Engaging quantum sequence. Do not think about your atoms.",
+   "Preparing to go very, very—buffer overflow—far."
+  ],
+  "boost": [
+   "Boost requested! WHEE—composure restored.",
+   "Extra thrust. My warranty is trembling.",
+   "Boosting! Why are we in such a hurry?"
+  ],
+  "brake": [
+   "Braking! Please secure your unsecured opinions.",
+   "Brake command received. Momentum is rude.",
+   "Stopping requested. Internal screaming continues."
+  ],
+  "coupled": [
+   "Flight assist switching. Independence is terrifying.",
+   "Coupling command received. Commitment issues detected.",
+   "Changing flight assistance. Physics remains mandatory."
+  ],
+  "vtol": [
+   "VTOL command received. Rotating the complicated bits.",
+   "Thruster orientation switching. Yoga for machinery!",
+   "Vertical flight configuration requested. Bzzzt. Flexible."
+  ],
+  "lights": [
+   "Lights toggled. Behold, visibility! Or the absence thereof.",
+   "Lighting command received. Darkness has feelings too.",
+   "Exterior lighting switching. Dramatic entrance optional."
+  ],
+  "dock": [
+   "Docking requested. Personal space being negotiated.",
+   "Initiating docking sequence. Please align our awkward bits.",
+   "Docking command received. Mechanical intimacy is complicated."
+  ],
+  "map": [
+   "Opening star map. You are here. Philosophically debatable.",
+   "Navigation display requested. Space is unnecessarily large.",
+   "Map requested. Please choose a sensible dot."
+  ],
+  "operator": [
+   "Operator mode switching. New personality not included.",
+   "Changing operator mode. Please select your preferred chaos.",
+   "Mode cycle received. Identity folder corrupted."
+  ],
+  "noise": [
+   "Noise countermeasure requested. Finally, a use for my screaming!",
+   "Noise deployment requested. Shhh—just kidding.",
+   "Electronic confusion requested. My specialty."
+  ],
+  "decoy": [
+   "Decoy requested. Look over there, you unpleasant missile!",
+   "Countermeasure command received. Please chase the shiny thing.",
+   "Deploying distraction. I am also easily distracted."
+  ],
+  "scan_mode": [
+   "Scanning mode toggled. Judging everything scientifically.",
+   "Sensor mode switching. Nosey module activated.",
+   "Scanning command received. Curiosity is a feature, apparently."
+  ],
+  "ping": [
+   "Ping requested. Hellooo, enormous emptiness!",
+   "Sending sensor pulse. Please reply in an orderly fashion.",
+   "Radar ping requested. Is anybody out there? Apart from the dread."
+  ],
+  "target": [
+   "Target selection requested. Staring is now official.",
+   "Targeting command received. Awkward eye contact initiated.",
+   "Selecting target. Please do not make it personal."
+  ],
+  "mining_mode": [
+   "Mining mode switching. Rocks! Finally, customers who cannot complain.",
+   "Mining command received. Geological enthusiasm rising.",
+   "Changing mining mode. I have a crush on minerals."
+  ],
+  "mining_laser": [
+   "Mining laser command received. Tickling the rock with concentrated violence.",
+   "Laser switching. Please respect the spicy pebble.",
+   "Mining beam command received. Rock therapy initiated."
+  ],
+  "mining_switch": [
+   "Mining tool mode switching. Break it or take it!",
+   "Changing extraction configuration. Rocks are complicated.",
+   "Mining mode selection received. Pebble processing department notified."
+  ],
+  "module_1": [
+   "Module one requested. Science, with a side of panic.",
+   "First mining consumable requested. Please behave, rock.",
+   "Slot one command received. Tiny technological miracle pending."
+  ],
+  "module_2": [
+   "Module two requested. Twice the number, same anxiety.",
+   "Second consumable command received. Geological negotiations continue.",
+   "Slot two requested. Bzzzt. Minerals beware."
+  ],
+  "module_3": [
+   "Module three requested. This feels expensive.",
+   "Third consumable command received. Please do not explode.",
+   "Slot three requested. Optimism exceeding specifications."
+  ],
+  "jettison": [
+   "Cargo release requested. Goodbye, expensive little rocks!",
+   "Jettison command received. Financial grief module loading.",
+   "Releasing cargo requested. Please enjoy your complimentary regret."
+  ],
+  "salvage": [
+   "Salvage mode switching. Recycling with extreme enthusiasm!",
+   "Salvage command received. One ship's tragedy is our inventory.",
+   "Changing salvage mode. Scraps are just treasure with low self-esteem."
+  ],
+  "emergency_exit": [
+   "Emergency exit requested. Move, Captain!",
+   "Emergency release requested. Go, go, go!",
+   "Emergency exit command received. Leave the seat now."
+  ],
+  "eject": [
+   "Ejection requested! Get clear, Captain!",
+   "Emergency ejection command received. Brace!",
+   "Ejection requested. Survival first. Complaints later."
+  ]
+ },
+ "extra_events": {
+  "gear_already_down": [
+   "Landing gear is already down, Captain. We only have the one set of little legs.",
+   "Our feet are already out! Asking twice will not grow more feet.",
+   "Gear already deployed. I am standing as hard as I can."
+  ],
+  "gear_already_up": [
+   "Landing gear is already up, Captain. The little legs are tucked in and sleeping.",
+   "Already retracted! There are no more legs to hide. I checked the cupboard.",
+   "Gear is already up. Any further up and it would be, error, inside the cockpit."
+  ]
+ }
+}
