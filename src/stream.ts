@@ -166,6 +166,8 @@ const LensShader = {
     tDiffuse: { value: null as THREE.Texture | null },
     tMask: { value: null as THREE.Texture | null },
     tSeat: { value: null as THREE.Texture | null },
+    tBehind: { value: null as THREE.Texture | null },
+    uBehindOn: { value: 0 },
     uAspect: { value: 1 },
     uPixel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) },
     uTime: { value: 0 },
@@ -195,6 +197,8 @@ const LensShader = {
     uniform sampler2D tDiffuse; // the lit character, already tone mapped, black where there is none
     uniform sampler2D tMask;    // alpha = where the character is
     uniform sampler2D tSeat;    // the seat picture on its green background
+    uniform sampler2D tBehind;  // things behind the character and the seat (gift balloons); alpha = where they are
+    uniform float uBehindOn;
     uniform float uAspect, uTime, uFisheye, uAberration, uGrain, uGrainColour, uSoften, uContrast, uSaturation;
     uniform float uSeatOn, uSeatAspect, uSeatScale, uShadow, uKey;
     uniform vec2 uPixel, uSeatOffset;
@@ -275,8 +279,13 @@ const LensShader = {
       colour += mix(vec3(n), speckle, uGrainColour) * uGrain * (1.4 - clamp(grey, 0.0, 1.0));
       colour = clamp(colour, 0.0, 1.0);
 
-      // Over the key colour, which nothing above has touched. uKey 0: see-through instead.
-      gl_FragColor = vec4(uGreen * uKey * (1.0 - cover) + colour * cover, max(uKey, g.a));
+      // What is behind the character and the seat: the key colour (uKey 0: see-through instead),
+      // with the things behind them drawn on it. Nothing above has touched either, so those
+      // things are not bent by the lens, grained or colour-split: they are exactly as drawn.
+      vec4 back = uBehindOn > 0.5 ? texture2D(tBehind, vUv) : vec4(0.0);
+      vec3 backColour = mix(back.rgb * 12.92, 1.055 * pow(max(back.rgb, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, back.rgb));
+      vec3 ground = mix(uGreen * uKey, backColour, back.a);
+      gl_FragColor = vec4(ground * (1.0 - cover) + colour * cover, max(uKey, max(g.a, back.a)));
     }`,
 };
 
@@ -284,6 +293,8 @@ export interface StreamLens {
   pass: ShaderPass;
   /** The texture whose alpha says where the character is (the frame saved before the glow). */
   setMask(texture: THREE.Texture): void;
+  /** A picture to show behind the character and the seat, untouched by the lens (alpha = where it has anything); null for none. */
+  setBehind(texture: THREE.Texture | null): void;
   /** Once a frame: the time in seconds and the monitor's light, for the grain and for tinting the seat. */
   update(time: number, light: [number, number, number]): void;
   resize(width: number, height: number): void;
@@ -321,6 +332,10 @@ export function createStreamLens(config: StreamConfig, seatUrl?: string, transpa
     pass,
     setMask(texture) {
       u.tMask.value = texture;
+    },
+    setBehind(texture) {
+      u.tBehind.value = texture;
+      u.uBehindOn.value = texture ? 1 : 0;
     },
     update(time, light) {
       u.uTime.value = time % 1000;

@@ -2,11 +2,17 @@ import './style.css';
 import { MathUtils } from 'three';
 import { createBodyTracker, type ArmSample, type BodySample, type BodyTracker, type Vec3 } from './body';
 import { startCamera, type CameraSession } from './camera';
-import { characterUrl, loadCharacters, showPicker, type CharacterInfo } from './characters';
+import { BASE, characterUrl, loadCharacters, showPicker, type CharacterInfo } from './characters';
 import { FV_SOUND, createFvListener, type FvListener, type FvSound } from './fricative';
+import { listenForGifts, type GiftEvent } from './gifts';
+import { createGiftPanel } from './giftPanel';
+import { createProps, mixDirection } from './props';
 import { createHandTracker, type HandSample, type HandTracker } from './hands';
 import type { WrinkleConfig } from './wrinkles';
 import type { StreamSetup } from './lighting';
+import { createReactions } from './reactions';
+import { createScenes, GIFT_CLIP } from './scenes';
+import { createClipPlayer } from './clips';
 import { createRigAvatar, type ArmPose, type HandPose, type RigPose } from './rigAvatar';
 import { OneEuro, Steady, clamp, ease } from './smoothing';
 import { streamConfig, type StreamConfig } from './stream';
@@ -454,6 +460,91 @@ async function main() {
     // The helmet always starts off (the operator's own head shows); ?helmet=on in the address starts with it on.
     setHelmet(params.get('helmet') === 'on');
   }
+  // Gift props (props.ts): roses that fall and pile at the bottom of the picture until the
+  // character sweeps them away. Fed by the TikTok reader when it is running (gifts.ts); R drops
+  // one by hand, Shift+R ten, X sweeps now. ?roses=40 drops that many at the start.
+  const props = createProps(avatar.renderer, (picture) => avatar.setBehind(picture));
+  // Where the right arm is when it is not tracked, to blend the sweep from: the stream's resting
+  // arm (given for the left; mirrored), or hanging by the side.
+  const restArm = streamSetup?.config.restArms ?? { upper: [0.12, -0.98, 0.12] as Vec3, lower: [0.05, -0.95, 0.3] as Vec3 };
+  const restingRightArm: ArmPose = { upper: [-restArm.upper[0], restArm.upper[1], restArm.upper[2]], lower: [-restArm.lower[0], restArm.lower[1], restArm.lower[2]] };
+  // Reactions (reactions.ts): the 100 to 500 coin gifts, which do not drop. Each is a short scene.
+  const reactions = createReactions((file) => `${BASE}gifts/${file}`);
+  // Video scenes (scenes.ts): the 1,000 coin and up gifts. ?scene=recoil (or brace, drift, or a gift's name) holds that lead-in's pose, for making its start frame.
+  // Their clips (clips.ts) play over his picture, in place of him.
+  const scenes = createScenes(createClipPlayer(canvas, GIFT_CLIP, (file) => `${BASE}clips/${file}`));
+  if (params.get('scene') && !scenes.hold(params.get('scene'))) console.warn(`There is no scene called "${params.get('scene')}".`);
+  // What each gift does (docs/gift_scenarios.md). The 1-coin gifts fall into one shared pile
+  // (each counts toward the sweep) or are balloons; Wanted Stars is the first reaction.
+  const giftScenes: Record<string, (gift: GiftEvent) => void> = {
+    rose: (gift) => props.drop(gift.count, 'rose'),
+    gg: (gift) => props.drop(gift.count, 'gg'),
+    tiktok: (gift) => props.drop(gift.count, 'tiktok'),
+    goat: (gift) => props.drop(gift.count, 'goat'),
+    'flame heart': (gift) => props.drop(gift.count, 'flameheart'),
+    // Balloons that pop in around his head and float up.
+    "you're awesome": (gift) => props.balloons(gift.count, 'awesome'),
+    'love you so much': (gift) => props.balloons(gift.count, 'loveyou'),
+    // Shows (reactions.ts): the gift's picture pops in beside his head for four seconds, with its own lights and animation.
+    'wanted stars': () => reactions.show('wanted stars'),
+    'hand heart': () => reactions.show('hand heart'),
+    'game controller': () => reactions.show('game controller'),
+    confetti: () => reactions.show('confetti'),
+    // A wearable: the crown drops onto his head and sits there crooked for four seconds.
+    tsar: () => void reactions.wear('tsar'),
+  };
+  // TikTok writes some names with a curly apostrophe.
+  const sceneName = (name: string) => name.toLowerCase().replace(/[‘’]/g, "'").trim();
+  // Every other gift worth up to DROPS_UP_TO coins falls into the same pile as its own picture,
+  // and every other gift from SHOWS_FROM to SHOWS_UP_TO coins gets a show of its own (reactions.ts),
+  // bigger the more it cost. The pictures (TikTok's own) and prices are bundled in public/gifts/,
+  // made from a third-party list; a price the reader saw on the real page wins over the list's.
+  // A gift in that price range with no bundled picture falls as a wrapped present.
+  const DROPS_UP_TO = 99;
+  const SHOWS_FROM = 100;
+  const SHOWS_UP_TO = 999;
+  let knownGifts: Record<string, { name: string; coins: number; file: string }> = {};
+  void fetch(`${BASE}gifts/gifts.json`)
+    .then((r) => r.json())
+    .then((table) => (knownGifts = table))
+    .catch(() => {}); // without the table only gifts whose price the reader saw can drop
+  const dropFor = (name: string, coinsSeen: number | null | undefined) => {
+    const known = knownGifts[sceneName(name)];
+    const coins = coinsSeen ?? known?.coins;
+    if (coins === undefined || coins > DROPS_UP_TO) return null;
+    return { url: known ? `${BASE}gifts/${known.file}` : '', coins };
+  };
+  /** The show for a gift with no scene of its own, if its price is in the shows' range: its picture and price. */
+  const showFor = (name: string, coinsSeen: number | null | undefined) => {
+    const known = knownGifts[sceneName(name)];
+    const coins = coinsSeen ?? known?.coins;
+    if (coins === undefined || coins < SHOWS_FROM || coins > SHOWS_UP_TO) return null;
+    return { url: known ? `${BASE}gifts/${known.file}` : '', coins };
+  };
+  const onGift = (gift: GiftEvent) => {
+    const scene = giftScenes[sceneName(gift.gift)];
+    if (scene) return scene(gift);
+    // Video scenes (scenes.ts), 1,000 coins and up: a lead-in in shot, then (once built) a clip.
+    if (scenes.start(sceneName(gift.gift), gift.user)) return;
+    const show = showFor(gift.gift, gift.coinsEach);
+    if (show) return reactions.show(sceneName(gift.gift), show.url, show.coins);
+    const drop = dropFor(gift.gift, gift.coinsEach);
+    if (drop) props.dropPicture(gift.count, drop.url, drop.coins);
+  };
+  /** Whether a gift does anything yet: a scene of its own, or a drop. */
+  const giftDoes = (name: string, coins?: number) => sceneName(name) in giftScenes || scenes.has(sceneName(name)) || !!dropFor(name, coins) || !!showFor(name, coins);
+  const giftFeed = streamSetup || params.has('gifts') ? listenForGifts(onGift) : null;
+  // Test panel of TikTok's gifts as buttons (giftPanel.ts): G, or ?gifts in the address.
+  const giftPanel = createGiftPanel(onGift, giftDoes);
+  if (params.has('gifts')) giftPanel.toggle();
+  if (params.get('roses')) props.drop(Number(params.get('roses')) || 0);
+  // ?gift=Wanted Stars sends that gift once at the start, for checking a scene; ?gift=Wanted Stars:6 sends six.
+  if (params.get('gift')) {
+    const [gift, count] = params.get('gift')!.split(':');
+    setTimeout(() => onGift({ user: 'test', gift, count: Number(count) || 1, coinsEach: null }), 1500);
+  }
+  // For checking from outside, like __ready; stream-preview.html sends its test panel's gifts through __gift.
+  Object.assign(window, { __props: props, __gift: onGift, __giftScenes: Object.keys(giftScenes), __giftDoes: giftDoes });
   if (params.has('bones')) avatar.toggleBones(); // same as pressing S
   // The app opens with the read-out and camera preview hidden (H shows them; the buttons always
   // stay). ?ui in the address opens with them showing.
@@ -615,8 +706,97 @@ async function main() {
   const CALIBRATE_AGAIN_MS = 2000;
   let calibrateAgain = 0;
 
+  // The gift test keys (Q W E R T Y U I O, and X) only work while the gift test panel is open, so that on a live
+  // stream no stray key press can drop a gift nobody sent, and so they never clash with the app's
+  // own keys. In the stream preview the panel belongs to the page around this one, which says so
+  // with __giftKeys.
+  // Testing only: the name of the sweep just played, in red at the top of the picture, above his head.
+  const sweepLabel = document.createElement('div');
+  sweepLabel.style.cssText =
+    'position:fixed;top:3%;left:0;right:0;text-align:center;z-index:15;pointer-events:none;color:#ff2020;' +
+    'font:900 clamp(18px,4.5vw,44px)/1.1 system-ui,sans-serif;text-shadow:0 0 6px #000,0 2px 3px #000;opacity:0;transition:opacity .3s';
+  document.body.append(sweepLabel);
+  let sweepLabelOff = 0;
+  const nameSweep = (text: string) => {
+    sweepLabel.textContent = text;
+    sweepLabel.style.opacity = '1';
+    clearTimeout(sweepLabelOff);
+    sweepLabelOff = window.setTimeout(() => (sweepLabel.style.opacity = '0'), 4000);
+  };
+  let giftKeyGroup: 1 | 100 | 1000 = 1; // which gifts the test letter keys send
+  const giftKeysOn = () => giftPanel.isOpen() || (window as { __giftKeys?: boolean }).__giftKeys === true;
   window.addEventListener('keydown', (e) => {
+    // Ctrl / Alt / Windows combinations are the browser's (reload, switch tab), never ours.
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
     const key = e.key.toLowerCase();
+    if (key === 'g') {
+      // G: the gift test panel. Inside the stream preview that is the preview's own panel.
+      const outer = window.parent !== window ? (window.parent as { __toggleGifts?: () => void }).__toggleGifts : undefined;
+      if (outer) outer();
+      else giftPanel.toggle();
+      return;
+    }
+    if (giftKeysOn()) {
+      // Test keys, along the top row of letters; with Shift, ten at once. While the panel is open
+      // these take the key (so Y is a balloon here, not the helmet: V still swaps the helmet).
+      // 1 and 2 choose which gifts the letter keys send: 1 = the cheap gifts, 2 = the 100-coin group.
+      // 3 = the video scenes (1,000 coins and up).
+      if (key === '1' || key === '2' || key === '3') {
+        giftKeyGroup = key === '3' ? 1000 : key === '2' ? 100 : 1;
+        nameSweep(
+          giftKeyGroup === 1000
+            ? 'Keys: video scenes (Q Galaxy, W Fireworks, E Whale Diving, R Motorcycle, T Airplane, Y Sports Car, U Interstellar, I Rosa Nebula, O Rocket, P Lion, A Universe)'
+            : giftKeyGroup === 100
+              ? 'Keys: 100-coin gifts (Q Wanted Stars, W Tsar, E Hand Heart, R Game Controller, T Confetti)'
+              : 'Keys: 1-coin gifts',
+        );
+        return;
+      }
+      const count = e.shiftKey ? 10 : 1;
+      const send = (gift: string, coinsEach: number) => onGift({ user: 'test', gift, count, coinsEach });
+      const cheap: Record<string, () => void> = {
+        q: () => send('Rose', 1),
+        w: () => send('GG', 1),
+        e: () => send('TikTok', 1),
+        r: () => send('GOAT', 1),
+        t: () => send('Flame heart', 1),
+        y: () => send("You're awesome", 1),
+        u: () => send('Love you so much', 1),
+        i: () => send('Finger Heart', 5), // a 5-coin drop
+        o: () => send('Paper Crane', 99), // a 99-coin drop
+      };
+      // The 100-coin group, on the same keys.
+      const hundred: Record<string, () => void> = {
+        q: () => send('Wanted Stars', 100),
+        w: () => send('Tsar', 100),
+        e: () => send('Hand Heart', 100),
+        r: () => send('Game Controller', 100),
+        t: () => send('Confetti', 100),
+      };
+      // The video scenes, on the same keys (and A for the eleventh).
+      const sceneKeys: Record<string, () => void> = {
+        q: () => send('Galaxy', 1000),
+        w: () => send('Fireworks', 1088),
+        e: () => send('Whale Diving', 2150),
+        r: () => send('Motorcycle', 2988),
+        t: () => send('Airplane', 6000),
+        y: () => send('Sports Car', 7000),
+        u: () => send('Interstellar', 10000),
+        i: () => send('Rosa Nebula', 15000),
+        o: () => send('Rocket', 20000),
+        p: () => send('Lion', 29999),
+        a: () => send('Universe', 44999),
+      };
+      const test: Record<string, () => void> = {
+        ...(giftKeyGroup === 1000 ? sceneKeys : giftKeyGroup === 100 ? hundred : cheap),
+        // X plays the next sweep, in a fixed order; Shift+X plays the same one again. Its name is shown over his head.
+        x: () => {
+          const played = e.shiftKey ? props.sweepAgain() : props.sweepNext();
+          if (played) nameSweep(`${played.number} / ${played.of}  ${played.name}`);
+        },
+      };
+      if (test[key]) return test[key]();
+    }
     if (key === 'c') report(`C pressed (face ${lastRaw ? 'seen' : 'not seen yet'})`);
     if (key === 'c') {
       // Now, and again in two seconds: reaching for the key shifts the shoulders, so the first
@@ -1088,8 +1268,70 @@ async function main() {
       rightHand: handPose(handFilters.right, armFilters.right),
       torso,
     };
+    // Gift props: let them fall, and while the pile is being swept away the right arm and the
+    // face are the sweep's, not the webcam's.
+    props.setHead(avatar.headInPicture());
+    // Gift reactions (reactions.ts): their lights, and the pictures they place on him.
+    const react = reactions.update(dt);
+    avatar.setWash(react.lights);
+    avatar.setPictures(react.pictures);
+    for (const fired of react.confetti) props.confetti(fired === 'gold');
+    const act = props.update(dt);
+    if (act.rightArm && act.weight > 0) {
+      // Blended from wherever the arm is (tracked, or resting) into the sweep and back out.
+      // Head, face and torso keep following the webcam the whole time, and so does the left arm
+      // except in the movements that use both.
+      const blended = (from: ArmPose, to: ArmPose): ArmPose => ({
+        upper: mixDirection(from.upper, to.upper, act.weight),
+        lower: mixDirection(from.lower, to.lower, act.weight),
+      });
+      pose.rightArm = blended(pose.rightArm ?? restingRightArm, act.rightArm);
+      if (act.weight > 0.5) pose.rightHand = act.rightHand;
+      if (act.leftArm) {
+        pose.leftArm = blended(pose.leftArm ?? restArm, act.leftArm);
+        if (act.weight > 0.5) pose.leftHand = act.leftHand;
+      }
+      for (const name in act.shapes) pose.shapes[name] = Math.max(pose.shapes[name] ?? 0, act.shapes[name]);
+    }
+    // A video scene's lead-in: everything about him, not just the arms, is moved from wherever
+    // the webcam has him into the scene's starting pose.
+    const lead = scenes.update(dt);
+    if (lead && lead.weight > 0) {
+      const w = lead.weight;
+      const to = lead.start;
+      const mix = (from: number, target: number) => from + (target - from) * w;
+      pose.yaw = mix(pose.yaw, to.yaw);
+      pose.pitch = mix(pose.pitch, to.pitch);
+      pose.roll = mix(pose.roll, to.roll);
+      pose.jaw = mix(pose.jaw, to.jaw);
+      pose.browLeft = mix(pose.browLeft, 0);
+      pose.browRight = mix(pose.browRight, 0);
+      pose.smileLeft = mix(pose.smileLeft, 0);
+      pose.smileRight = mix(pose.smileRight, 0);
+      pose.jawSide = mix(pose.jawSide, 0);
+      pose.jawForward = mix(pose.jawForward, 0);
+      for (const name of new Set([...Object.keys(pose.shapes), ...Object.keys(to.shapes)])) pose.shapes[name] = mix(pose.shapes[name] ?? 0, to.shapes[name] ?? 0);
+      const from = pose.torso ?? { lean: 0, bend: 0, twist: 0, shrugLeft: 0, shrugRight: 0 };
+      pose.torso = { lean: mix(from.lean, to.torso.lean), bend: mix(from.bend, to.torso.bend), twist: mix(from.twist, to.torso.twist), shrugLeft: mix(from.shrugLeft, to.torso.shrugLeft), shrugRight: mix(from.shrugRight, to.torso.shrugRight) };
+      const arm = (now: ArmPose | null, rest: ArmPose, target: ArmPose | null): ArmPose => ({
+        upper: mixDirection((now ?? rest).upper, (target ?? rest).upper, w),
+        lower: mixDirection((now ?? rest).lower, (target ?? rest).lower, w),
+      });
+      pose.rightArm = arm(pose.rightArm, restingRightArm, lead.rightArm);
+      pose.leftArm = arm(pose.leftArm, restArm, lead.leftArm);
+      if (w > 0.5) {
+        pose.rightHand = lead.rightHand;
+        pose.leftHand = lead.leftHand;
+      }
+    }
     avatar.setPose(pose, dt);
+    // A slam shakes the camera. About half a model unit fills half the picture's height at the
+    // character's distance, so the character moves as far as the props do.
+    const shaken = props.shakeNow();
+    avatar.shake(shaken.x * 0.5, shaken.y * 0.5);
+    props.prepare(); // the balloons behind him, ready for the lens to put there
     avatar.render();
+    props.draw(); // over the finished picture, untouched by the stream's webcam effects
 
     const deg = (r: number) => MathUtils.radToDeg(r).toFixed(0).padStart(4);
     const armState = (p: ArmPose | HandPose | null) => (p ? 'tracked' : 'relaxed');
@@ -1118,6 +1360,7 @@ async function main() {
         (!demo && avatar.hasFingers && !handTracker ? '  (hand tracker failed to load)' : ''),
       ...(['left', 'right'] as const).flatMap((side) => (avatar.handState()[side] ? [`${side === 'left' ? 'l' : 'r'} hand   ${avatar.handState()[side]}`] : [])),
       ...(avatar.softParts ? [`soft     ${avatar.softParts} (simulated)`] : []),
+      `gifts    ${props.state().count} in the pile, filling ${(props.state().fill * 100).toFixed(0)}% of the picture (sweeps at ${(props.state().sweepsAt * 100).toFixed(0)}%)${props.state().sweeping ? ', sweeping' : props.state().clearsIn !== null ? `, cleared in ${props.state().clearsIn!.toFixed(0)} s if no more fall` : ''}${giftFeed ? `  (${giftFeed.status()})` : ''}`,
       ...(liveHead ? [`head     ${liveHead.status()}`] : []),
       `face     ${
         !avatar.shapeNames.length

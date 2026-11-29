@@ -56,6 +56,8 @@ export interface RigAvatar {
   armPerShoulder: number | null;
   /** Stream mode: where the camera is from the middle of the model's shoulders, in its shoulder widths; null otherwise. */
   cameraFrom: Vec3 | null;
+  /** The renderer, for things drawn over the finished picture (gift props). */
+  renderer: THREE.WebGLRenderer;
   /** Names of the simulated soft parts, or '' when there are none. */
   softParts: string;
   /** How closed each hand is being read as, for the read-out ('' when no hand is tracked). */
@@ -63,7 +65,30 @@ export interface RigAvatar {
   /** Names of the expression shapes built into the model (empty when it has none). */
   shapeNames: string[];
   /** The operator's own head in place of the helmet; null when the character does not offer it. */
-  webcamHead: WebcamHead | null;}
+  webcamHead: WebcamHead | null;
+  /** Where the head is in the picture right now: x and y from -1 (left / bottom) to 1 (right / top); null without a head bone. */
+  headInPicture(): { x: number; y: number } | null;
+  /**
+   * Stream mode: a picture to show behind the character and the chair, hidden where they are in
+   * front and clear of the webcam effects (alpha = where it has anything); null for none.
+   * Returns false when there is nowhere to put it (not stream mode).
+   */
+  setBehind(texture: THREE.Texture | null): boolean;
+  /** Coloured lights from the sides of the picture (gift reactions), on the character and the seat, until changed; null for none. */
+  setWash(lights: { colour: [number, number, number]; side: number }[] | null): void;
+  /**
+   * Pictures placed on or near the character this frame (gift reactions: a crown on the head, a
+   * gift's picture floating above a shoulder). Each follows the part it is anchored to and always
+   * faces the camera. `key` stays the same from frame to frame for the same picture; a picture
+   * left out of the list is taken away. Widths and lifts are in model units, tilts in radians;
+   * `forward` moves it that far toward the camera (model units), so one picture can be in front of another;
+   * `aside` moves it that far toward the picture's right;
+   * `soft` (0..1) makes it a see-through glow of that strength, with soft edges, instead of a solid cut-out.
+   */
+  setPictures(pictures: { key: string; url: string; anchor: 'head' | 'eyes' | 'rightShoulder' | 'leftShoulder'; width: number; lift: number; tilt: number; forward?: number; aside?: number; soft?: number }[]): void;
+  /** Shakes the camera: moves it this far sideways and up (model units) for the frames drawn until it is set back to 0, 0. */
+  shake(x: number, y: number): void;
+}
 
 const JAW_OPEN = 0.45; // radians at jaw = 1
 const JAW_SIDE = 0.14; // radians of sideways jaw swing at jawSide = 1
@@ -274,6 +299,37 @@ export async function createRigAvatar(
     left: shoulders.left?.position.clone() ?? null,
     right: shoulders.right?.position.clone() ?? null,
   };
+  // ?legs=forward,out,knee,foot,forward,out,knee,foot (degrees; left leg then right) bends the legs, for
+  // making pictures: thigh swung forward, thigh swung out to its side, knee bent, foot pointed down.
+  // Nothing else moves the legs, so they stay as set.
+  const legs = new URLSearchParams(location.search).get('legs')?.split(',').map(Number);
+  if (legs?.length === 8 && legs.every(Number.isFinite)) {
+    const turnInWorld = (b: THREE.Bone | null, axis: THREE.Vector3, degrees: number) => {
+      if (!b || !b.parent || !degrees) return;
+      gltf.scene.updateMatrixWorld(true);
+      const parent = b.parent.getWorldQuaternion(new THREE.Quaternion());
+      const turn = new THREE.Quaternion().setFromAxisAngle(axis, THREE.MathUtils.degToRad(degrees));
+      b.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+    };
+    const across = new THREE.Vector3(1, 0, 0);
+    const ahead = new THREE.Vector3(0, 0, 1);
+    const restOf = (name: string) => bone(name)?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion();
+    const upperRest = { left: restOf('leftUpperLeg'), right: restOf('rightUpperLeg') };
+    (['left', 'right'] as const).forEach((side, i) => {
+      const [forward, out, knee, foot] = legs.slice(i * 4, i * 4 + 4);
+      turnInWorld(bone(`${side}UpperLeg`), ahead, side === 'left' ? out : -out);
+      turnInWorld(bone(`${side}UpperLeg`), across, -forward);
+      // The knee and ankle hinge about the line across the knees, wherever the thigh has carried it.
+      const hinge = (b: THREE.Bone | null) => {
+        gltf.scene.updateMatrixWorld(true);
+        const upper = bone(`${side}UpperLeg`);
+        return b && upper ? across.clone().applyQuaternion(upper.getWorldQuaternion(new THREE.Quaternion()).multiply(upperRest[side].clone().invert())) : across;
+      };
+      turnInWorld(bone(`${side}LowerLeg`), hinge(bone(`${side}LowerLeg`)), knee);
+      turnInWorld(bone(`${side}Foot`), hinge(bone(`${side}Foot`)), foot);
+    });
+    gltf.scene.updateMatrixWorld(true);
+  }
   const vLift = new THREE.Vector3();
   const qLift = new THREE.Quaternion();
   function shrug(side: 'left' | 'right', amount: number) {
@@ -802,14 +858,130 @@ export async function createRigAvatar(
     poseArm(arms.right, null, 10);
   }
 
+  // Pictures placed on him (gift reactions): flat, always facing the camera, put in place each frame.
+  type PlacedPicture = { key: string; url: string; anchor: 'head' | 'eyes' | 'rightShoulder' | 'leftShoulder'; width: number; lift: number; tilt: number; forward?: number; aside?: number; soft?: number };
+  const PLACE = {
+    /** A hat: how far down from the very top of the model its rim sits, how far toward the camera, and where the rim is in its picture (0 = bottom edge, 1 = top). */
+    head: { sink: 0.03, forward: 0.14, rim: 0.2 },
+    /** Glasses: how far up from the head bone to the top of the model the eyes are (0..1), and how far toward the camera. */
+    eyes: { up: 0.55, forward: 0.17, rim: 0.5 },
+    /** Above a shoulder: how far in toward his middle from the shoulder joint, and how far toward the camera. */
+    shoulder: { inward: 0.07, forward: 0.05, rim: 0.5 },
+  };
+  const placed = new Map<string, { sprite: THREE.Sprite; url: string }>();
+  let picturesNow: PlacedPicture[] = [];
+  // The top of the head, as a point that moves with the head bone: the top of the model, above the bone.
+  const headTop = new THREE.Vector3();
+  if (head) {
+    gltf.scene.updateMatrixWorld(true);
+    head.getWorldPosition(headTop);
+    headTop.y = new THREE.Box3().setFromObject(gltf.scene).max.y;
+    head.worldToLocal(headTop);
+  }
+  const pictureAt = new THREE.Vector3();
+  const toCamera = new THREE.Vector3();
+  const sideways = new THREE.Vector3();
+  function placePictures() {
+    for (const [key, one] of placed) if (!picturesNow.some((p) => p.key === key)) one.sprite.visible = false;
+    for (const p of picturesNow) {
+      const one = placed.get(p.key);
+      if (!one) continue;
+      const { sprite } = one;
+      const shoulder = p.anchor === 'rightShoulder' || p.anchor === 'leftShoulder';
+      const bone = p.anchor === 'rightShoulder' ? arms.right?.upper : p.anchor === 'leftShoulder' ? arms.left?.upper : head;
+      sprite.visible = !!bone && p.width > 0.001;
+      if (!bone || !sprite.visible) continue;
+      bone.updateWorldMatrix(true, false);
+      let forward: number;
+      let rim: number;
+      if (shoulder) {
+        bone.getWorldPosition(pictureAt);
+        ({ forward, rim } = PLACE.shoulder);
+      } else if (p.anchor === 'eyes') {
+        pictureAt.copy(headTop).multiplyScalar(PLACE.eyes.up).applyMatrix4(bone.matrixWorld);
+        ({ forward, rim } = PLACE.eyes);
+      } else {
+        pictureAt.copy(headTop).applyMatrix4(bone.matrixWorld);
+        pictureAt.y -= PLACE.head.sink;
+        ({ forward, rim } = PLACE.head);
+      }
+      pictureAt.y += p.lift;
+      toCamera.copy(camera.position).sub(pictureAt).setY(0).normalize();
+      // Toward the picture's right. His right shoulder is on the picture's left, so inward from it is this way.
+      sideways.set(toCamera.z, 0, -toCamera.x);
+      if (shoulder) pictureAt.addScaledVector(sideways, p.anchor === 'rightShoulder' ? PLACE.shoulder.inward : -PLACE.shoulder.inward);
+      pictureAt.addScaledVector(sideways, p.aside ?? 0);
+      sprite.position.copy(pictureAt).addScaledVector(toCamera, forward + (p.forward ?? 0));
+      sprite.center.set(0.5, rim);
+      sprite.scale.set(p.width, p.width, 1);
+      sprite.material.rotation = p.tilt;
+      // A soft picture (a glow) is see-through, by `soft`; any other is solid with a clean cut-out edge.
+      const material = sprite.material;
+      const soft = p.soft !== undefined;
+      if (material.transparent !== soft) {
+        material.transparent = soft;
+        material.alphaTest = soft ? 0 : 0.5;
+        material.depthWrite = !soft;
+        // A glow covers the picture by exactly its own strength (the plain way of blending would
+        // square it, and the glow would all but vanish against the key colour).
+        material.blending = soft ? THREE.CustomBlending : THREE.NormalBlending;
+        material.blendSrc = THREE.SrcAlphaFactor;
+        material.blendDst = THREE.OneMinusSrcAlphaFactor;
+        material.blendSrcAlpha = THREE.OneFactor;
+        material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+        material.needsUpdate = true;
+      }
+      material.opacity = p.soft ?? 1;
+    }
+  }
+
+  const shakeBy = new THREE.Vector2();
+  const cameraWas = new THREE.Vector3();
+
   return {
     hasFingers: !!(hands.left ?? hands.right)?.fingers.some(Boolean),
     armPerShoulder,
     cameraFrom,
+    renderer,
     softParts: soft?.summary ?? '',
     handState: () => ({ left: fists.left?.state ?? '', right: fists.right?.state ?? '' }),
     shapeNames,
     webcamHead,
+    setBehind: (texture) => look.setBehind(texture),
+    setWash: (lights) => look.setWash(lights),
+    setPictures(pictures) {
+      picturesNow = pictures;
+      for (const p of pictures) {
+        let one = placed.get(p.key);
+        if (!one) {
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: 0.5, transparent: false, visible: false }));
+          sprite.visible = false;
+          scene.add(sprite);
+          placed.set(p.key, (one = { sprite, url: '' }));
+        }
+        if (one.url !== p.url) {
+          // A different picture in the same place (one hat replacing another).
+          const loading = (one.url = p.url);
+          const holder = one;
+          const material = one.sprite.material;
+          material.visible = false; // nothing is drawn until the picture has arrived
+          new THREE.TextureLoader().load(p.url, (texture) => {
+            if (holder.url !== loading) return; // replaced again meanwhile
+            texture.colorSpace = THREE.SRGBColorSpace;
+            material.map = texture;
+            material.needsUpdate = true;
+            material.visible = true;
+          });
+        }
+      }
+    },
+    headInPicture() {
+      if (!head) return null;
+      const at = head.getWorldPosition(new THREE.Vector3());
+      at.y += 0.1; // the bone sits at the top of the neck: the middle of the head is a little above it
+      at.project(camera);
+      return { x: at.x, y: at.y };
+    },
     toggleBones() {
       overlay.visible = !overlay.visible;
       return overlay.visible;
@@ -882,7 +1054,20 @@ export async function createRigAvatar(
         overlay.update();
       }
       webcamHead?.place(camera);
-      look.render(scene, camera);
+      placePictures();
+      if (shakeBy.x || shakeBy.y) {
+        // Moved for this picture only, then put back, so nothing else sees the camera out of place.
+        cameraWas.copy(camera.position);
+        camera.translateX(shakeBy.x);
+        camera.translateY(shakeBy.y);
+        camera.updateMatrixWorld();
+        look.render(scene, camera);
+        camera.position.copy(cameraWas);
+        camera.updateMatrixWorld();
+      } else look.render(scene, camera);
+    },
+    shake(x, y) {
+      shakeBy.set(x, y);
     },
   };
 }

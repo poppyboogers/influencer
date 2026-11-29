@@ -89,6 +89,9 @@ function debugLog(): Plugin {
 export default defineConfig({
   plugins: [jointEditor(), characterList(), debugLog()],
   server: {
+    // Always this port, and no other: if it is taken, the server is already running.
+    port: 5183,
+    strictPort: true,
     watch: {
       // The Python environment and model cache live in tools/. Watching them is slow and,
       // on Windows, locks directories while they are being installed.

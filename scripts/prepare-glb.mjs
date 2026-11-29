@@ -20,6 +20,10 @@ const textureDir = flag('--textures', null);
 // --refine {"object":"lowpoly","levels":2,"x":[-0.1,0.1],"y":[2.05,2.17],"z":[0.02,1]}
 // adds points inside a box (used for the face, so expression shapes have something to move).
 const refine = JSON.parse(flag('--refine', 'null'));
+// --uv {"file":"edited.glb","from":"vanduude.lowpoly.001","object":"lowpoly"}
+// takes the texture coordinates (UV map) of object "from" in another GLB and puts them on the objects
+// here whose name matches "object". The two must have the same triangles in the same places.
+const uvFrom = JSON.parse(flag('--uv', 'null'));
 const [input, output] = args;
 if (!input || !output) {
   console.error('usage: node scripts/prepare-glb.mjs <in.glb> <out.glb> [--drop <regex>] [--texture <px>]');
@@ -180,6 +184,100 @@ if (refine) {
         prim.setIndices(prim.getIndices().clone().setArray(Uint32Array.from(out)));
       }
       console.log(`refined ${node.getName()}: ${before} -> ${prim.getIndices().getCount() / 3} triangles (${refine.levels ?? 1} level(s) inside the box)`);
+    }
+  }
+  for (const accessor of root.listAccessors()) if (unused(accessor)) accessor.dispose();
+}
+
+// ---- UV map from another file ----------------------------------------------------------
+// Triangles are paired by the positions of their three corners, and each corner takes the other
+// file's UV. Where the edit split a point in two on the UV map, the point is duplicated here too
+// (added at the end, so the existing point order is kept).
+if (uvFrom) {
+  const donor = (await new NodeIO().read(uvFrom.file)).getRoot().listNodes().find((n) => n.getMesh() && n.getName() === uvFrom.from);
+  if (!donor) {
+    console.error(`--uv: no object named "${uvFrom.from}" in ${uvFrom.file}`);
+    process.exit(1);
+  }
+  const posKey = (a, i) => `${Math.round(a[3 * i] * 1e4)}_${Math.round(a[3 * i + 1] * 1e4)}_${Math.round(a[3 * i + 2] * 1e4)}`;
+  const m = donor.getWorldMatrix();
+  const donorTriangles = new Map();
+  for (const prim of donor.getMesh().listPrimitives()) {
+    const src = prim.getAttribute('POSITION').getArray();
+    const p = new Float32Array(src.length);
+    for (let i = 0; i < src.length; i += 3) {
+      const x = src[i], y = src[i + 1], z = src[i + 2];
+      p[i] = m[0] * x + m[4] * y + m[8] * z + m[12];
+      p[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      p[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    }
+    const uv = prim.getAttribute('TEXCOORD_0').getArray();
+    const tri = prim.getIndices()?.getArray() ?? Uint32Array.from({ length: src.length / 3 }, (_, i) => i);
+    for (let t = 0; t < tri.length; t += 3) {
+      const v = [tri[t], tri[t + 1], tri[t + 2]];
+      const keys = v.map((i) => posKey(p, i));
+      const id = [...keys].sort().join('|');
+      if (!donorTriangles.has(id)) donorTriangles.set(id, []);
+      donorTriangles.get(id).push({ keys, uvs: v.map((i) => [uv[2 * i], uv[2 * i + 1]]) });
+    }
+  }
+
+  const match = new RegExp(uvFrom.object ?? '.', 'i');
+  for (const node of root.listNodes()) {
+    if (!match.test(node.getName())) continue;
+    for (const prim of node.getMesh().listPrimitives()) {
+      const data = prim.listSemantics().map((name) => {
+        const acc = prim.getAttribute(name);
+        return { name, acc, size: acc.getElementSize(), values: Array.from(acc.getArray()) };
+      });
+      const P = data.find((d) => d.name === 'POSITION').values;
+      const UV = data.find((d) => d.name === 'TEXCOORD_0').values;
+      const before = P.length / 3;
+      const old = UV.slice();
+      const tri = prim.getIndices().getArray();
+      const slots = new Map(); // original point -> (UV -> the point that carries it)
+      const place = (i, uv) => {
+        const key = `${uv[0].toFixed(6)}_${uv[1].toFixed(6)}`;
+        let made = slots.get(i);
+        if (!made) slots.set(i, (made = new Map()));
+        if (made.has(key)) return made.get(key);
+        let index = i;
+        if (made.size > 0) {
+          index = P.length / 3;
+          for (const d of data) for (let k = 0; k < d.size; k++) d.values.push(d.values[d.size * i + k]);
+        }
+        UV[2 * index] = uv[0];
+        UV[2 * index + 1] = uv[1];
+        made.set(key, index);
+        return index;
+      };
+      const out = [];
+      let unmatched = 0;
+      for (let t = 0; t < tri.length; t += 3) {
+        const v = [tri[t], tri[t + 1], tri[t + 2]];
+        const keys = v.map((i) => posKey(P, i));
+        const found = new Set(keys).size === 3 ? donorTriangles.get([...keys].sort().join('|')) : undefined;
+        if (!found) {
+          unmatched++;
+          out.push(...v.map((i) => place(i, [old[2 * i], old[2 * i + 1]])));
+          continue;
+        }
+        // Two triangles on the same three points (front and back of a thin part): take the one whose UVs are nearest ours.
+        const cost = (c) => v.reduce((sum, i, k) => { const u = c.uvs[c.keys.indexOf(keys[k])]; return sum + Math.abs(u[0] - old[2 * i]) + Math.abs(u[1] - old[2 * i + 1]); }, 0);
+        const best = found.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+        out.push(...v.map((i, k) => place(i, best.uvs[best.keys.indexOf(keys[k])])));
+      }
+      let moved = 0;
+      for (let i = 0; i < before; i++) if (Math.abs(UV[2 * i] - old[2 * i]) > 2e-5 || Math.abs(UV[2 * i + 1] - old[2 * i + 1]) > 2e-5) moved++;
+      for (const d of data) {
+        const Type = d.acc.getArray().constructor;
+        prim.setAttribute(d.name, d.acc.clone().setArray(Type.from(d.values)));
+      }
+      prim.setIndices(prim.getIndices().clone().setArray(Uint32Array.from(out)));
+      console.log(
+        `UV map of ${node.getName()} taken from ${uvFrom.from} in ${uvFrom.file}: ${moved} points moved, ${P.length / 3 - before} points added at new seams` +
+          (unmatched ? `; WARNING: ${unmatched} of ${tri.length / 3} triangles have no partner there and kept their old UVs` : ''),
+      );
     }
   }
   for (const accessor of root.listAccessors()) if (unused(accessor)) accessor.dispose();

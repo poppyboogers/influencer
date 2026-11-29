@@ -37,12 +37,68 @@ export interface MaterialMaps {
   emissive?: string;
 }
 
+/** A coloured light on the character from one side of the picture (gift reactions, reactions.ts). */
+export interface WashLight {
+  /** Red, green, blue, already scaled by brightness (1 = about as bright as the monitor's light). */
+  colour: [number, number, number];
+  /** Where it comes from: -1 = the picture's left, 1 = its right. */
+  side: number;
+}
+
+/** The coloured lights a gift reaction adds: at most two at a time, aimed from beside the camera. */
+const WASH = { intensity: 3.2, up: 0.2, towards: 0.35, seat: 0.6 };
+
+function createWash(scene: THREE.Scene) {
+  const centre = new THREE.Vector3(0, 1.3, 0);
+  const lights = [0, 1].map(() => {
+    const l = new THREE.DirectionalLight(0xffffff, 0);
+    l.target.position.copy(centre);
+    scene.add(l, l.target);
+    return l;
+  });
+  let wash: WashLight[] | null = null;
+  const from = new THREE.Vector3();
+  return {
+    set(next: WashLight[] | null) {
+      wash = next;
+    },
+    /** All of it added up, for tinting the seat. */
+    total(): [number, number, number] {
+      const sum: [number, number, number] = [0, 0, 0];
+      for (const w of wash ?? []) for (let i = 0; i < 3; i++) sum[i] += w.colour[i] * WASH.seat;
+      return sum;
+    },
+    /** Once a frame: each light shines from its side of the picture, as the camera sees it. */
+    place(camera: THREE.Camera) {
+      lights.forEach((l, i) => {
+        const w = wash?.[i];
+        const level = w ? Math.max(w.colour[0], w.colour[1], w.colour[2]) : 0;
+        if (!w || level <= 0) {
+          l.intensity = 0;
+          return;
+        }
+        from.set(w.side, WASH.up, WASH.towards).normalize().transformDirection(camera.matrixWorld);
+        l.position.copy(centre).addScaledVector(from, 6);
+        l.color.setRGB(w.colour[0] / level, w.colour[1] / level, w.colour[2] / level);
+        l.intensity = WASH.intensity * level;
+      });
+    },
+  };
+}
+
 export interface Look {
   /** Prepare a loaded model: shadows on, sharper textures. `patch` is the soft-body shader patch. */
   dress(model: THREE.Object3D, patch?: (material: THREE.Material) => void, maps?: MaterialMaps): Promise<void>;
   render(scene: THREE.Scene, camera: THREE.Camera): void;
   /** Call after renderer.setSize. */
   resize(): void;
+  /**
+   * Stream mode: a picture to show behind the character and the seat, clear of the webcam effects;
+   * null for none. Returns false when there is nowhere to put it (not stream mode).
+   */
+  setBehind(texture: THREE.Texture | null): boolean;
+  /** Coloured lights from the sides of the picture, on the character and the seat, until changed; null for none. */
+  setWash(lights: WashLight[] | null): void;
 }
 
 /** Stream mode (see stream.ts): its settings and the character's seat picture, if it has one. */
@@ -54,6 +110,7 @@ export interface StreamSetup {
 }
 
 export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, plain = false, stream?: StreamSetup): Look {
+  const wash = createWash(scene);
   if (plain && !stream) {
     scene.add(new THREE.HemisphereLight(0xffffff, 0x30343c, 1.6));
     const key = new THREE.DirectionalLight(0xffffff, 2.4);
@@ -62,7 +119,16 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pl
     const rim = new THREE.DirectionalLight(0x88aaff, 1.2);
     rim.position.set(-3, 2, -3);
     scene.add(rim);
-    return { async dress() {}, render: (s, c) => renderer.render(s, c), resize() {} };
+    return {
+      async dress() {},
+      render(s, c) {
+        wash.place(c);
+        renderer.render(s, c);
+      },
+      resize() {},
+      setBehind: () => false,
+      setWash: (lights) => wash.set(lights),
+    };
   }
 
   // Khronos neutral keeps the painted texture colours; highlights roll off instead of clipping.
@@ -190,10 +256,13 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pl
       }
     },
     render(s, c) {
+      wash.place(c);
       if (stream && lens) {
         const time = performance.now() / 1000;
         const light = monitorLight(time, stream.config.monitor);
-        lens.update(time, light);
+        // The seat takes the colour of the monitor and of any gift lights.
+        const extra = wash.total();
+        lens.update(time, [light[0] + extra[0], light[1] + extra[1], light[2] + extra[2]]);
         if (monitor) {
           // The screen is just below the webcam, facing the character.
           const [right, up, towards] = stream.config.monitor.offset;
@@ -214,5 +283,10 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pl
       composer?.setSize(size.x, size.y);
       lens?.resize(size.x, size.y);
     },
+    setBehind(texture) {
+      lens?.setBehind(texture);
+      return !!lens;
+    },
+    setWash: (lights) => wash.set(lights),
   };
 }

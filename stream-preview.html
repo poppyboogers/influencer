@@ -12,6 +12,8 @@
         ?live                 use the webcam (default: the built-in demo motion)
         ?show=420             size of the character on the 1080-high frame, pixels
         ?corner=br            br, bl, tr or tl
+        ?gifts                open with the gift test panel showing (also the "gifts" button, or T)
+      Keys: G opens the gift test panel. Only while it is open: press 1 for the cheap gifts (Q rose, W GG, E TikTok coin, R GOAT, T Flame heart, Y and U balloons, I a 5-coin gift, O a 99-coin drop; Shift for ten) or 2 for the 100-coin group on the same keys (Q Wanted Stars, W Tsar crown, E Hand Heart, R Game Controller, T Confetti) or 3 for the video scenes (Q Galaxy, W Fireworks, E Whale Diving, R Motorcycle, T Airplane, Y Sports Car, U Interstellar, I Rosa Nebula, O Rocket, P Lion, A Universe), X the next sweep (named in red over his head), Shift+X that one again. The app's own keys (C, M, B, F, S, K, H, P, V) always work.
     -->
     <style>
       html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font: 13px ui-monospace, Consolas, monospace; color: #ddd; }
@@ -37,6 +39,7 @@
       <iframe id="avatar" allow="camera; microphone"></iframe>
     </div>
     <script type="module">
+      import { createGiftPanel } from './src/giftPanel.ts';
       const params = new URLSearchParams(location.search);
       const frame = document.querySelector('#frame');
       const avatar = document.querySelector('#avatar');
@@ -79,8 +82,31 @@
       if (params.has('bare')) bar.style.display = 'none';
       document.querySelector('#hide').onclick = () => (bar.style.display = 'none');
       frame.onclick = () => (bar.style.display = '');
-      // Keys pressed on this page go to the character's page inside (H, C, M, B, F ...).
-      addEventListener('keydown', (e) => avatar.contentWindow?.dispatchEvent(new KeyboardEvent('keydown', { key: e.key })));
+      // Gift test panel (src/giftPanel.ts): TikTok's gifts as buttons, sent to the character's page
+      // inside. The "gifts" button or T. It sits on the left so it does not cover the character.
+      const inside = () => avatar.contentWindow;
+      const giftPanel = createGiftPanel(
+        (gift) => inside()?.__gift?.(gift),
+        (name, coins) => inside()?.__giftDoes?.(name, coins) ?? false,
+        'left',
+      );
+      const giftsButton = document.createElement('button');
+      giftsButton.textContent = 'gifts';
+      giftsButton.title = 'Show the gift test panel (G)';
+      // The gift test keys inside only work while this panel is open.
+      const toggleGifts = () => { const open = giftPanel.toggle(); const page = inside(); if (page) page.__giftKeys = open; };
+      window.__toggleGifts = toggleGifts;
+      giftsButton.onclick = () => { toggleGifts(); giftsButton.blur(); };
+      bar.insertBefore(giftsButton, document.querySelector('#hide'));
+      avatar.addEventListener('load', () => (window.__ready = true), { once: true }); // for checking from outside
+      if (params.has('gifts')) avatar.addEventListener('load', () => setTimeout(toggleGifts, 1500), { once: true });
+
+      // Keys pressed on this page go to the character's page inside (H, C, M, B, F, R, X ...).
+      addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.altKey || e.metaKey) return; // the browser's own combinations
+        if (e.key.toLowerCase() === 'g') return toggleGifts(); // this page's panel, not the one inside
+        inside()?.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey }));
+      });
       addEventListener('resize', fit);
 
       // Drop a screenshot or a video on the page to stand in for the game.

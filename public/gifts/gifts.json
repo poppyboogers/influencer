@@ -1,0 +1,892 @@
+{
+  "tiktok": {
+    "name": "TikTok",
+    "coins": 1,
+    "file": "tiktok.webp"
+  },
+  "rose": {
+    "name": "Rose",
+    "coins": 1,
+    "file": "rose.webp"
+  },
+  "ice cream cone": {
+    "name": "Ice Cream Cone",
+    "coins": 1,
+    "file": "ice-cream-cone.webp"
+  },
+  "gg": {
+    "name": "GG",
+    "coins": 1,
+    "file": "gg.webp"
+  },
+  "thumbs up": {
+    "name": "Thumbs Up",
+    "coins": 1,
+    "file": "thumbs-up.webp"
+  },
+  "heart": {
+    "name": "Heart",
+    "coins": 1,
+    "file": "heart.webp"
+  },
+  "lightning bolt": {
+    "name": "Lightning Bolt",
+    "coins": 1,
+    "file": "lightning-bolt.webp"
+  },
+  "cake slice": {
+    "name": "Cake Slice",
+    "coins": 1,
+    "file": "cake-slice.webp"
+  },
+  "love you": {
+    "name": "Love you",
+    "coins": 1,
+    "file": "love-you.webp"
+  },
+  "it's corn": {
+    "name": "It’s corn",
+    "coins": 1,
+    "file": "it-s-corn.webp"
+  },
+  "chili": {
+    "name": "Chili",
+    "coins": 1,
+    "file": "chili.webp"
+  },
+  "heart me": {
+    "name": "Heart Me",
+    "coins": 1,
+    "file": "heart-me.webp"
+  },
+  "heart puff": {
+    "name": "Heart Puff",
+    "coins": 1,
+    "file": "heart-puff.webp"
+  },
+  "live": {
+    "name": "LIVE",
+    "coins": 1,
+    "file": "live.webp"
+  },
+  "blow a kiss": {
+    "name": "Blow a kiss",
+    "coins": 1,
+    "file": "blow-a-kiss.webp"
+  },
+  "club cheers": {
+    "name": "Club Cheers",
+    "coins": 1,
+    "file": "club-cheers.webp"
+  },
+  "love ksa": {
+    "name": "Love KSA",
+    "coins": 1,
+    "file": "love-ksa.webp"
+  },
+  "wink charm": {
+    "name": "Wink Charm",
+    "coins": 1,
+    "file": "wink-charm.webp"
+  },
+  "go popular": {
+    "name": "Go Popular",
+    "coins": 1,
+    "file": "go-popular.webp"
+  },
+  "goat": {
+    "name": "GOAT",
+    "coins": 1,
+    "file": "goat.webp"
+  },
+  "love you so much": {
+    "name": "Love you so much",
+    "coins": 1,
+    "file": "love-you-so-much.webp"
+  },
+  "you're awesome": {
+    "name": "You're awesome",
+    "coins": 1,
+    "file": "you-re-awesome.webp"
+  },
+  "hey there!": {
+    "name": "Hey there!",
+    "coins": 1,
+    "file": "hey-there.webp"
+  },
+  "music album": {
+    "name": "Music Album",
+    "coins": 1,
+    "file": "music-album.webp"
+  },
+  "community heart": {
+    "name": "Community Heart",
+    "coins": 1,
+    "file": "community-heart.webp"
+  },
+  "pop": {
+    "name": "Pop",
+    "coins": 1,
+    "file": "pop.webp"
+  },
+  "oldies": {
+    "name": "Oldies",
+    "coins": 1,
+    "file": "oldies.webp"
+  },
+  "freestyle": {
+    "name": "Freestyle",
+    "coins": 1,
+    "file": "freestyle.webp"
+  },
+  "wink wink": {
+    "name": "Wink wink",
+    "coins": 1,
+    "file": "wink-wink.webp"
+  },
+  "press start": {
+    "name": "Press Start",
+    "coins": 1,
+    "file": "press-start.webp"
+  },
+  "my first rose": {
+    "name": "My First Rose",
+    "coins": 1,
+    "file": "my-first-rose.webp"
+  },
+  "coldy": {
+    "name": "coldy",
+    "coins": 1,
+    "file": "coldy.webp"
+  },
+  "red lightning": {
+    "name": "Red Lightning",
+    "coins": 1,
+    "file": "red-lightning.webp"
+  },
+  "blue lightning": {
+    "name": "Blue Lightning",
+    "coins": 1,
+    "file": "blue-lightning.webp"
+  },
+  "yellow lightning": {
+    "name": "Yellow Lightning",
+    "coins": 1,
+    "file": "yellow-lightning.webp"
+  },
+  "a shard of hope": {
+    "name": "A Shard of Hope",
+    "coins": 1,
+    "file": "a-shard-of-hope.webp"
+  },
+  "music on stage": {
+    "name": "Music on Stage",
+    "coins": 1,
+    "file": "music-on-stage.webp"
+  },
+  "treasure clover": {
+    "name": "Treasure Clover",
+    "coins": 1,
+    "file": "treasure-clover.webp"
+  },
+  "welcome dallah": {
+    "name": "Welcome Dallah",
+    "coins": 1,
+    "file": "welcome-dallah.webp"
+  },
+  "luvx cheer": {
+    "name": "LUVX Cheer",
+    "coins": 1,
+    "file": "luvx-cheer.webp"
+  },
+  "starfish": {
+    "name": "Starfish",
+    "coins": 1,
+    "file": "starfish.webp"
+  },
+  "mate melody": {
+    "name": "Mate Melody",
+    "coins": 1,
+    "file": "mate-melody.webp"
+  },
+  "mantap": {
+    "name": "Mantap",
+    "coins": 1,
+    "file": "mantap.webp"
+  },
+  "luve cheer": {
+    "name": "LUVE Cheer",
+    "coins": 1,
+    "file": "luve-cheer.webp"
+  },
+  "halloween mood": {
+    "name": "Halloween mood",
+    "coins": 1,
+    "file": "halloween-mood.webp"
+  },
+  "mirwas beat": {
+    "name": "Mirwas Beat",
+    "coins": 1,
+    "file": "mirwas-beat.webp"
+  },
+  "sea shell": {
+    "name": "SEA Shell",
+    "coins": 1,
+    "file": "sea-shell.webp"
+  },
+  "eye for an eye": {
+    "name": "Eye for an Eye",
+    "coins": 1,
+    "file": "eye-for-an-eye.webp"
+  },
+  "palm of protection": {
+    "name": "Palm of Protection",
+    "coins": 1,
+    "file": "palm-of-protection.webp"
+  },
+  "live fest 26": {
+    "name": "LIVE FEST 26",
+    "coins": 1,
+    "file": "live-fest-26.webp"
+  },
+  "little acorn": {
+    "name": "Little Acorn",
+    "coins": 1,
+    "file": "little-acorn.webp"
+  },
+  "iheart jingle ball": {
+    "name": "iHeart Jingle Ball",
+    "coins": 1,
+    "file": "iheart-jingle-ball.webp"
+  },
+  "happy twinkle": {
+    "name": "Happy Twinkle",
+    "coins": 1,
+    "file": "happy-twinkle.webp"
+  },
+  "team bracelet": {
+    "name": "Team Bracelet",
+    "coins": 2,
+    "file": "team-bracelet.webp"
+  },
+  "finger heart": {
+    "name": "Finger Heart",
+    "coins": 5,
+    "file": "finger-heart.webp"
+  },
+  "pumpkin pie": {
+    "name": "Pumpkin Pie",
+    "coins": 5,
+    "file": "pumpkin-pie.webp"
+  },
+  "name shoutout": {
+    "name": "Name shoutout",
+    "coins": 5,
+    "file": "name-shoutout.webp"
+  },
+  "overreact": {
+    "name": "Overreact",
+    "coins": 5,
+    "file": "overreact.webp"
+  },
+  "spinning soccer": {
+    "name": "Spinning Soccer",
+    "coins": 5,
+    "file": "spinning-soccer.webp"
+  },
+  "brown paw": {
+    "name": "Brown Paw",
+    "coins": 5,
+    "file": "brown-paw.webp"
+  },
+  "love in scent": {
+    "name": "Love in Scent",
+    "coins": 5,
+    "file": "love-in-scent.webp"
+  },
+  "encore ticket": {
+    "name": "Encore Ticket",
+    "coins": 5,
+    "file": "encore-ticket.webp"
+  },
+  "shelly's hat": {
+    "name": "Shelly's Hat",
+    "coins": 5,
+    "file": "shelly-s-hat.webp"
+  },
+  "south coast vibes": {
+    "name": "South Coast Vibes",
+    "coins": 5,
+    "file": "south-coast-vibes.webp"
+  },
+  "divine fingers": {
+    "name": "Divine Fingers",
+    "coins": 6,
+    "file": "divine-fingers.webp"
+  },
+  "cheer you up": {
+    "name": "Cheer You Up",
+    "coins": 9,
+    "file": "cheer-you-up.webp"
+  },
+  "club power": {
+    "name": "Club Power",
+    "coins": 9,
+    "file": "club-power.webp"
+  },
+  "super popular": {
+    "name": "Super Popular",
+    "coins": 9,
+    "file": "super-popular.webp"
+  },
+  "gold boxing gloves": {
+    "name": "Gold Boxing Gloves",
+    "coins": 10,
+    "file": "gold-boxing-gloves.webp"
+  },
+  "tiny diny": {
+    "name": "Tiny Diny",
+    "coins": 10,
+    "file": "tiny-diny.webp"
+  },
+  "hi bear": {
+    "name": "Hi Bear",
+    "coins": 10,
+    "file": "hi-bear.webp"
+  },
+  "rosa": {
+    "name": "Rosa",
+    "coins": 10,
+    "file": "rosa.webp"
+  },
+  "friendship necklace": {
+    "name": "Friendship Necklace",
+    "coins": 10,
+    "file": "friendship-necklace.webp"
+  },
+  "ewc": {
+    "name": "EWC",
+    "coins": 10,
+    "file": "ewc.webp"
+  },
+  "dolphin": {
+    "name": "Dolphin",
+    "coins": 10,
+    "file": "dolphin.webp"
+  },
+  "heart gaze": {
+    "name": "Heart Gaze",
+    "coins": 10,
+    "file": "heart-gaze.webp"
+  },
+  "journey pass": {
+    "name": "Journey Pass",
+    "coins": 10,
+    "file": "journey-pass.webp"
+  },
+  "style me up": {
+    "name": "Style Me Up",
+    "coins": 10,
+    "file": "style-me-up.webp"
+  },
+  "slow motion": {
+    "name": "Slow motion",
+    "coins": 10,
+    "file": "slow-motion.webp"
+  },
+  "dj vinyl": {
+    "name": "DJ Vinyl",
+    "coins": 10,
+    "file": "dj-vinyl.webp"
+  },
+  "banana peel": {
+    "name": "Banana Peel",
+    "coins": 10,
+    "file": "banana-peel.webp"
+  },
+  "songs of live": {
+    "name": "Songs of LIVE",
+    "coins": 10,
+    "file": "songs-of-live.webp"
+  },
+  "black paw": {
+    "name": "Black Paw",
+    "coins": 10,
+    "file": "black-paw.webp"
+  },
+  "i like what i see": {
+    "name": "I Like What I See",
+    "coins": 10,
+    "file": "i-like-what-i-see.webp"
+  },
+  "treasure's key": {
+    "name": "Treasure's Key",
+    "coins": 10,
+    "file": "treasure-s-key.webp"
+  },
+  "courage potion": {
+    "name": "Courage potion",
+    "coins": 10,
+    "file": "courage-potion.webp"
+  },
+  "squirrel": {
+    "name": "Squirrel",
+    "coins": 10,
+    "file": "squirrel.webp"
+  },
+  "live ranking ticket": {
+    "name": "LIVE Ranking Ticket",
+    "coins": 10,
+    "file": "live-ranking-ticket.webp"
+  },
+  "magic feather": {
+    "name": "Magic Feather",
+    "coins": 10,
+    "file": "magic-feather.webp"
+  },
+  "tucker the turkey": {
+    "name": "Tucker the Turkey",
+    "coins": 10,
+    "file": "tucker-the-turkey.webp"
+  },
+  "curious twinkle": {
+    "name": "Curious Twinkle",
+    "coins": 10,
+    "file": "curious-twinkle.webp"
+  },
+  "bkb": {
+    "name": "BKB",
+    "coins": 10,
+    "file": "bkb.webp"
+  },
+  "gaming console": {
+    "name": "Gaming Console",
+    "coins": 10,
+    "file": "gaming-console.webp"
+  },
+  "present surprise": {
+    "name": "Present Surprise",
+    "coins": 10,
+    "file": "present-surprise.webp"
+  },
+  "bravo!": {
+    "name": "Bravo!",
+    "coins": 15,
+    "file": "bravo.webp"
+  },
+  "kudos for my star": {
+    "name": "Kudos for My Star",
+    "coins": 15,
+    "file": "kudos-for-my-star.webp"
+  },
+  "lyric mail": {
+    "name": "Lyric Mail",
+    "coins": 15,
+    "file": "lyric-mail.webp"
+  },
+  "live up earth": {
+    "name": "Live Up Earth",
+    "coins": 15,
+    "file": "live-up-earth.webp"
+  },
+  "perfume": {
+    "name": "Perfume",
+    "coins": 20,
+    "file": "perfume.webp"
+  },
+  "let 'em cook": {
+    "name": "Let 'Em Cook",
+    "coins": 20,
+    "file": "let-em-cook.webp"
+  },
+  "traffic cone": {
+    "name": "Traffic Cone",
+    "coins": 20,
+    "file": "traffic-cone.webp"
+  },
+  "g.o.a.t. busker": {
+    "name": "G.O.A.T. Busker",
+    "coins": 20,
+    "file": "g-o-a-t-busker.webp"
+  },
+  "little kisses": {
+    "name": "Little Kisses",
+    "coins": 20,
+    "file": "little-kisses.webp"
+  },
+  "mushroom": {
+    "name": "Mushroom",
+    "coins": 20,
+    "file": "mushroom.webp"
+  },
+  "no comment": {
+    "name": "No Comment",
+    "coins": 20,
+    "file": "no-comment.webp"
+  },
+  "huh?": {
+    "name": "Huh?",
+    "coins": 20,
+    "file": "huh.webp"
+  },
+  "rage mode": {
+    "name": "Rage Mode",
+    "coins": 20,
+    "file": "rage-mode.webp"
+  },
+  "tiny blush": {
+    "name": "Tiny Blush",
+    "coins": 20,
+    "file": "tiny-blush.webp"
+  },
+  "lol": {
+    "name": "LOL",
+    "coins": 20,
+    "file": "lol.webp"
+  },
+  "gamer press start": {
+    "name": "Gamer Press Start",
+    "coins": 25,
+    "file": "gamer-press-start.webp"
+  },
+  "bouquet flower": {
+    "name": "Bouquet Flower",
+    "coins": 30,
+    "file": "bouquet-flower.webp"
+  },
+  "doughnut": {
+    "name": "Doughnut",
+    "coins": 30,
+    "file": "doughnut.webp"
+  },
+  "capybara": {
+    "name": "Capybara",
+    "coins": 30,
+    "file": "capybara.webp"
+  },
+  "energy capsule": {
+    "name": "Energy Capsule",
+    "coins": 30,
+    "file": "energy-capsule.webp"
+  },
+  "warm cocoa": {
+    "name": "Warm Cocoa",
+    "coins": 30,
+    "file": "warm-cocoa.webp"
+  },
+  "energy drop": {
+    "name": "Energy Drop",
+    "coins": 30,
+    "file": "energy-drop.webp"
+  },
+  "ghostfire": {
+    "name": "Ghostfire",
+    "coins": 30,
+    "file": "ghostfire.webp"
+  },
+  "single strike": {
+    "name": "Single Strike",
+    "coins": 70,
+    "file": "single-strike.webp"
+  },
+  "october": {
+    "name": "October",
+    "coins": 88,
+    "file": "october.webp"
+  },
+  "paper crane": {
+    "name": "Paper Crane",
+    "coins": 99,
+    "file": "paper-crane.webp"
+  },
+  "cupid's bow": {
+    "name": "Cupid’s Bow",
+    "coins": 99,
+    "file": "cupid-s-bow.webp"
+  },
+  "little crown": {
+    "name": "Little Crown",
+    "coins": 99,
+    "file": "little-crown.webp"
+  },
+  "cap": {
+    "name": "Cap",
+    "coins": 99,
+    "file": "cap.webp"
+  },
+  "hat and mustache": {
+    "name": "Hat and Mustache",
+    "coins": 99,
+    "file": "hat-and-mustache.webp"
+  },
+  "like-pop": {
+    "name": "Like-Pop",
+    "coins": 99,
+    "file": "like-pop.webp"
+  },
+  "heart me flex": {
+    "name": "Heart Me Flex",
+    "coins": 99,
+    "file": "heart-me-flex.webp"
+  },
+  "love painting": {
+    "name": "Love Painting",
+    "coins": 99,
+    "file": "love-painting.webp"
+  },
+  "club victory": {
+    "name": "Club Victory",
+    "coins": 99,
+    "file": "club-victory.webp"
+  },
+  "level-up sparks": {
+    "name": "Level-up Sparks",
+    "coins": 99,
+    "file": "level-up-sparks.webp"
+  },
+  "heart ksa": {
+    "name": "Heart KSA",
+    "coins": 99,
+    "file": "heart-ksa.webp"
+  },
+  "bubble gum": {
+    "name": "Bubble Gum",
+    "coins": 99,
+    "file": "bubble-gum.webp"
+  },
+  "mark of love": {
+    "name": "Mark of Love",
+    "coins": 99,
+    "file": "mark-of-love.webp"
+  },
+  "greeting heart": {
+    "name": "Greeting Heart",
+    "coins": 99,
+    "file": "greeting-heart.webp"
+  },
+  "sundae bowl": {
+    "name": "Sundae Bowl",
+    "coins": 99,
+    "file": "sundae-bowl.webp"
+  },
+  "charmer bow": {
+    "name": "Charmer Bow",
+    "coins": 99,
+    "file": "charmer-bow.webp"
+  },
+  "cursed kick": {
+    "name": "Cursed Kick",
+    "coins": 99,
+    "file": "cursed-kick.webp"
+  },
+  "wobbler": {
+    "name": "Wobbler",
+    "coins": 99,
+    "file": "wobbler.webp"
+  },
+  "stabilizer": {
+    "name": "Stabilizer",
+    "coins": 99,
+    "file": "stabilizer.webp"
+  },
+  "singing mushroom": {
+    "name": "Singing Mushroom",
+    "coins": 99,
+    "file": "singing-mushroom.webp"
+  },
+  "bloom melody": {
+    "name": "Bloom Melody",
+    "coins": 99,
+    "file": "bloom-melody.webp"
+  },
+  "groove guitar": {
+    "name": "Groove Guitar",
+    "coins": 99,
+    "file": "groove-guitar.webp"
+  },
+  "fiesta accordion": {
+    "name": "Fiesta Accordion",
+    "coins": 99,
+    "file": "fiesta-accordion.webp"
+  },
+  "pearl chime": {
+    "name": "Pearl Chime",
+    "coins": 99,
+    "file": "pearl-chime.webp"
+  },
+  "cow-napping": {
+    "name": "Cow-napping",
+    "coins": 99,
+    "file": "cow-napping.webp"
+  },
+  "candy blast": {
+    "name": "Candy Blast",
+    "coins": 99,
+    "file": "candy-blast.webp"
+  },
+  "breeze quena": {
+    "name": "Breeze Quena",
+    "coins": 99,
+    "file": "breeze-quena.webp"
+  },
+  "healing sape": {
+    "name": "Healing Sape",
+    "coins": 99,
+    "file": "healing-sape.webp"
+  },
+  "pad master": {
+    "name": "Pad Master",
+    "coins": 99,
+    "file": "pad-master.webp"
+  },
+  "palace qanun": {
+    "name": "Palace Qanun",
+    "coins": 99,
+    "file": "palace-qanun.webp"
+  },
+  "beach crab": {
+    "name": "Beach Crab",
+    "coins": 99,
+    "file": "beach-crab.webp"
+  },
+  "fest explorer": {
+    "name": "FEST Explorer",
+    "coins": 99,
+    "file": "fest-explorer.webp"
+  },
+  "tsar": {
+    "name": "Tsar",
+    "coins": 100,
+    "file": "tsar.webp"
+  },
+  "mishka bear": {
+    "name": "Mishka Bear",
+    "coins": 100,
+    "file": "mishka-bear.webp"
+  },
+  "confetti": {
+    "name": "Confetti",
+    "coins": 100,
+    "file": "confetti.webp"
+  },
+  "hand heart": {
+    "name": "Hand Heart",
+    "coins": 100,
+    "file": "hand-heart.webp"
+  },
+  "marvelous confetti": {
+    "name": "Marvelous Confetti",
+    "coins": 100,
+    "file": "marvelous-confetti.webp"
+  },
+  "bouquet": {
+    "name": "Bouquet",
+    "coins": 100,
+    "file": "bouquet.webp"
+  },
+  "balloon gift box": {
+    "name": "Balloon Gift Box",
+    "coins": 100,
+    "file": "balloon-gift-box.webp"
+  },
+  "singing magic": {
+    "name": "Singing Magic",
+    "coins": 100,
+    "file": "singing-magic.webp"
+  },
+  "power chip": {
+    "name": "Power Chip",
+    "coins": 100,
+    "file": "power-chip.webp"
+  },
+  "heart my earthling": {
+    "name": "Heart My Earthling",
+    "coins": 100,
+    "file": "heart-my-earthling.webp"
+  },
+  "gate to treasure": {
+    "name": "Gate to Treasure",
+    "coins": 100,
+    "file": "gate-to-treasure.webp"
+  },
+  "tomato burst": {
+    "name": "Tomato Burst",
+    "coins": 100,
+    "file": "tomato-burst.webp"
+  },
+  "wooden rod": {
+    "name": "Wooden Rod",
+    "coins": 100,
+    "file": "wooden-rod.webp"
+  },
+  "scooter": {
+    "name": "Scooter",
+    "coins": 100,
+    "file": "scooter.webp"
+  },
+  "shell energy": {
+    "name": "Shell Energy",
+    "coins": 100,
+    "file": "shell-energy.webp"
+  },
+  "wooden box": {
+    "name": "Wooden Box",
+    "coins": 100,
+    "file": "wooden-box.webp"
+  },
+  "danger door": {
+    "name": "Danger Door",
+    "coins": 100,
+    "file": "danger-door.webp"
+  },
+  "mountain baby": {
+    "name": "Mountain Baby",
+    "coins": 100,
+    "file": "mountain-baby.webp"
+  },
+  "hall of stars": {
+    "name": "Hall of Stars",
+    "coins": 100,
+    "file": "hall-of-stars.webp"
+  },
+  "give with love": {
+    "name": "Give with Love",
+    "coins": 100,
+    "file": "give-with-love.webp"
+  },
+  "bkb boxing": {
+    "name": "BKB Boxing",
+    "coins": 100,
+    "file": "bkb-boxing.webp"
+  },
+  "wanted stars": {
+    "name": "Wanted Stars",
+    "coins": 100,
+    "file": "wanted-stars.webp"
+  },
+  "tiny dino": {
+    "name": "Tiny Diny",
+    "coins": 10,
+    "file": "tiny-diny.webp"
+  },
+  "corgi": {
+    "name": "Corgi",
+    "coins": 299,
+    "file": "corgi.webp"
+  },
+  "money gun": {
+    "name": "Money Gun",
+    "coins": 500,
+    "file": "money-gun.webp"
+  },
+  "swan": {
+    "name": "Swan",
+    "coins": 699,
+    "file": "swan.webp"
+  },
+  "train": {
+    "name": "Train",
+    "coins": 899,
+    "file": "train.webp"
+  }
+}
