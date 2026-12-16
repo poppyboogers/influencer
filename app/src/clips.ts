@@ -12,13 +12,51 @@ export interface ClipInfo {
   /** The gift's name as it is written in the thank-you ("Galaxy"). */
   gift: string;
   /**
-   * The thank-you, drawn over the clip (it is never part of the clip itself): "thankyou <sender>
-   * for the <gift>!", in blue with the sender's name in red. Its words fly out of the middle of
-   * the picture one after another, starting `at` seconds into the clip, settle in two lines
-   * centred `y` of the way down the picture (0 = top, 1 = bottom), and keep drifting about there.
+   * The thank-you, drawn over the clip (it is never part of the clip itself), in Vanduude's own
+   * voice — a random pick from THANKS below, with the sender's name dropped in. Its words bounce
+   * in one after another starting `at` seconds into the clip, filling most of the picture, and
+   * keep drifting about once settled.
    */
-  thanks?: { at: number; y: number };
+  thanks?: { at: number };
+  /** Seconds the clip's last picture is held before it fades back to the live character. Default: no hold. */
+  hold?: number;
 }
+
+/**
+ * Vanduude's own thank-yous, chosen at random. Staunch, a little dark, sweary Kiwi — not polite,
+ * not soft; `{name}` is swapped for the sender. Each entry is already broken into the lines it
+ * should pop in on.
+ */
+const THANKS = [
+  [['Chur,'], ['{name}.'], ['Absolute', 'fucking', 'menace!']],
+  [['{name},'], ['ay.'], ['Pure', 'savage.']],
+  [['Choice', 'one,'], ['{name}.'], ['Mean', 'as', 'hell.']],
+  [['Tumeke,'], ['{name}!'], ['That', 'was', 'vicious.']],
+  [['Hard', 'out,'], ['{name}.'], ['Fucking', 'brutal.']],
+  [['{name},'], ['you', 'feral'], ['bastard.', 'Legend.']],
+  [['Solid,'], ['{name}.'], ['Straight-up', 'savage.']],
+  [['Mean', 'as,'], ['{name}.'], ['Dead', 'set', 'menace.']],
+  [['Far', 'out,'], ['{name}.'], ["That's", 'demonic.']],
+  [['Choice,'], ['{name}.'], ['Properly', 'unhinged.']],
+  [['{name},'], ['you'], ['absolute', 'animal.']],
+  [['Deadset,'], ['{name}.'], ['Savage', 'as', 'fuck.']],
+  [['Rattled,'], ['{name}.'], ['Mean', 'as', 'that.']],
+  [['{name},'], ['ay.'], ['Fucking', 'psycho', 'move.']],
+  [['Hard', 'case,'], ['{name}.'], ['Pure', 'menace.']],
+  [['Gnarly', 'as,'], ['{name}.'], ['Straight', 'savage.']],
+  [['{name},'], ['you'], ['vicious', 'legend.']],
+  [['Tumeke', 'bro,'], ['{name}.'], ['Dark', 'as', 'fuck.']],
+  [['Choice', 'as,'], ['{name}.'], ['Properly', 'savage.']],
+  [['{name},'], ['absolute'], ['carnage.']],
+  [['Mean', 'gift,'], ['{name}.'], ['Fucking', 'lethal.']],
+  [['Solid', 'as,'], ['{name}.'], ['Dead', 'set', 'brutal.']],
+  [['{name},'], ['you'], ['feral', 'legend.']],
+  [['Hard', 'out,'], ['{name}.'], ["That's", 'savage', 'as.']],
+  [['Choice', 'one,'], ['{name}.'], ['Pure', 'carnage.']],
+  [['{name},'], ['ay.'], ['Absolute', 'weapon.']],
+  [['Mean', 'as', 'hell,'], ['{name}.'], ['Fucking', 'savage.']],
+  [['Tumeke,'], ['{name}.'], ['Properly', 'lethal.']],
+];
 
 export interface ClipPlayer {
   /** Whether there is a clip for this gift that loaded. */
@@ -31,11 +69,6 @@ export interface ClipPlayer {
 
 /** Seconds the clip takes to fade away at its end, showing the live character again. */
 export const CLIP_FADE = 0.5;
-/** Seconds the clip's last picture is held before that fade, so the thank-you can be read. */
-export const CLIP_HOLD = 3;
-/** The thank-you's colours: the words, and the sender's name. */
-const THANKS_BLUE = '#3fb4ff';
-const THANKS_RED = '#ff2d2d';
 /** The longest sender's name shown; a longer one is cut short. */
 const LONGEST_NAME = 20;
 
@@ -48,51 +81,54 @@ export function createClipPlayer(picture: HTMLElement, clips: Record<string, Cli
   const broken = new Set<string>();
   let playing: { video: HTMLVideoElement; done: () => void } | null = null;
 
-  // The thank-you, over the clip. A dark edge round every letter keeps blue readable on a blue sky.
+  // The thank-you, over the clip, filling most of the picture: Poller One, matrix green with a
+  // black outline and a solid red shadow block behind every letter.
   const label = document.createElement('div');
   label.style.cssText =
-    'position:fixed;z-index:10;pointer-events:none;opacity:0;text-align:center;white-space:nowrap;line-height:1.25;transform:translateY(-50%);' +
-    'font-weight:900;font-family:system-ui,sans-serif;letter-spacing:.03em;' +
-    'text-shadow:0 0 .05em #000,0 0 .1em #000,0 0 .16em #000,0 .05em .14em #000,0 0 .6em rgba(255,255,255,.4);';
+    'position:fixed;z-index:10;pointer-events:none;opacity:0;text-align:center;white-space:nowrap;line-height:1.08;transform:translateY(-50%);' +
+    "font-family:'Poller One',system-ui,sans-serif;letter-spacing:.01em;color:#00ff41;" +
+    '-webkit-text-stroke:.045em #000;' +
+    'text-shadow:.03em .03em 0 #000,.05em .05em 0 #e3001b,.08em .08em 0 #e3001b,.11em .11em 0 #e3001b,.14em .14em 0 #e3001b;';
   document.body.append(label);
 
   function showThanks(info: ClipInfo, sender: string) {
     label.replaceChildren();
     if (!info.thanks) return;
+    const thanks = info.thanks;
     const who = [...sender.trim()].slice(0, LONGEST_NAME).join('') || 'you';
-    const lines = [
-      [{ text: 'thankyou', colour: THANKS_BLUE }, { text: who, colour: THANKS_RED }],
-      [{ text: 'for', colour: THANKS_BLUE }, { text: 'the', colour: THANKS_BLUE }, { text: `${info.gift}!`, colour: THANKS_BLUE }],
-    ];
+    const template = THANKS[Math.floor(Math.random() * THANKS.length)];
+    const lines = template.map((line) => line.map((word) => word.replace('{name}', who)));
     const box = picture.getBoundingClientRect();
-    // As large as lets the longer line fit across the picture.
-    const longest = Math.max(...lines.map((line) => line.map((word) => word.text).join(' ').length));
-    const size = Math.min(box.width * 0.078, (box.width * 0.9) / longest / 0.64);
-    Object.assign(label.style, { left: `${box.left}px`, top: `${box.top + box.height * info.thanks.y}px`, width: `${box.width}px`, fontSize: `${size}px`, transition: 'none', opacity: '1' });
-    const rise = (0.45 - info.thanks.y) * box.height; // from the middle of the picture, where the rush comes from
+    // As large as fills the picture, both across its longest line and down all of them.
+    const longest = Math.max(...lines.map((line) => line.join(' ').length));
+    const size = Math.min((box.width * 1.1) / longest / 0.48, (box.height * 1.05) / lines.length / 0.82) / 1.5;
+    Object.assign(label.style, { left: `${box.left}px`, top: `${box.top + box.height * 0.5}px`, width: `${box.width}px`, fontSize: `${size}px`, transition: 'none', opacity: '1' });
     const any = (reach: number) => (Math.random() - 0.5) * 2 * reach;
+    const rowEls: HTMLDivElement[] = [];
+    const wordEls: { pop: HTMLElement; row: number; col: number; isName: boolean }[] = [];
     let count = 0;
-    for (const line of lines) {
-      const row = document.createElement('div');
-      for (const word of line) {
-        // Two parts to a word: the outer one flies it in, the inner one keeps it drifting.
-        const fly = document.createElement('span');
+    lines.forEach((line, row) => {
+      const rowEl = document.createElement('div');
+      line.forEach((text, col) => {
+        // Two parts to a word: the outer one pops it in, the inner one keeps it drifting.
+        const pop = document.createElement('span');
         const drift = document.createElement('span');
-        fly.style.cssText = 'display:inline-block;margin:0 .17em;';
-        drift.style.cssText = `display:inline-block;color:${word.colour};`;
-        drift.textContent = word.text;
-        fly.append(drift);
-        row.append(fly);
-        fly.animate(
+        pop.style.cssText = 'display:inline-block;margin:0 .14em;';
+        drift.style.cssText = 'display:inline-block;';
+        drift.textContent = text;
+        pop.append(drift);
+        rowEl.append(pop);
+        pop.animate(
           [
-            { transform: `translate(${any(size * 2)}px, ${rise}px) scale(0.02) rotate(${any(160)}deg)`, opacity: 0 },
-            { opacity: 1, offset: 0.2 },
-            { transform: 'none', opacity: 1 },
+            { transform: `scale(0) rotate(${any(20)}deg)`, opacity: 0, offset: 0 },
+            { transform: `scale(1.3) rotate(${any(8)}deg)`, opacity: 1, offset: 0.55 },
+            { transform: `scale(0.88) rotate(${any(4)}deg)`, opacity: 1, offset: 0.78 },
+            { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: 1 },
           ],
-          { duration: 900, delay: (info.thanks.at + count * 0.16) * 1000, easing: 'cubic-bezier(.15,.8,.25,1)', fill: 'both' },
+          { duration: 650, delay: (thanks.at + count * 0.13) * 1000, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'both' },
         );
         // Each word wanders its own way, at its own pace: a little along, up and down, and round.
-        const place = () => `translate(${any(0.22)}em, ${any(0.28)}em) rotate(${any(9)}deg) scale(${1 + any(0.07)})`;
+        const place = () => `translate(${any(0.15)}em, ${any(0.18)}em) rotate(${any(6)}deg) scale(${1 + any(0.05)})`;
         drift.animate([{ transform: place() }, { transform: place() }, { transform: place() }, { transform: place() }], {
           duration: 2600 + Math.random() * 2200,
           delay: -Math.random() * 2000,
@@ -100,9 +136,49 @@ export function createClipPlayer(picture: HTMLElement, clips: Record<string, Cli
           direction: 'alternate',
           easing: 'ease-in-out',
         });
+        wordEls.push({ pop, row, col, isName: template[row][col].includes('{name}') });
         count++;
+      });
+      rowEls.push(rowEl);
+      label.append(rowEl);
+    });
+    // Once every word is in, the sender's name pops bigger still; the rest ease aside to give it room.
+    const nameWord = wordEls.find((w) => w.isName);
+    if (nameWord) {
+      const settled = (thanks.at + (count - 1) * 0.13) * 1000 + 650 + 300;
+      for (const w of wordEls) {
+        if (w.isName) {
+          w.pop.animate(
+            [
+              { transform: 'scale(1) rotate(0deg)', offset: 0 },
+              { transform: `scale(1.65) rotate(${any(4)}deg)`, offset: 0.6 },
+              { transform: `scale(1.3) rotate(${any(2)}deg)`, offset: 0.82 },
+              { transform: 'scale(1.42) rotate(0deg)', offset: 1 },
+            ],
+            { duration: 550, delay: settled, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'forwards' },
+          );
+        } else if (w.row === nameWord.row) {
+          // Same line as the name: slide sideways, away from it, to make room.
+          const dx = (w.col < nameWord.col ? -1 : 1) * size * 0.55;
+          w.pop.animate([{ transform: 'translateX(0) scale(1) rotate(0deg)' }, { transform: `translateX(${dx}px) scale(1) rotate(0deg)` }], {
+            duration: 450,
+            delay: settled,
+            easing: 'ease-out',
+            fill: 'forwards',
+          });
+        }
       }
-      label.append(row);
+      // Other lines: ease up or down, away from the name's line, since it now takes more height.
+      rowEls.forEach((rowEl, row) => {
+        if (row === nameWord.row) return;
+        const dy = (row < nameWord.row ? -1 : 1) * size * 0.4;
+        rowEl.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${dy}px)` }], {
+          duration: 450,
+          delay: settled,
+          easing: 'ease-out',
+          fill: 'forwards',
+        });
+      });
     }
   }
 
@@ -162,11 +238,11 @@ export function createClipPlayer(picture: HTMLElement, clips: Record<string, Cli
       video.currentTime = 0;
       video.style.transition = 'none';
       video.style.opacity = '1';
-      // At its end it stays on its last picture for a while, then fades away.
+      // At its end it stays on its last picture for a while (if this clip holds), then fades away.
       video.onended = () => {
         if (playing?.video !== video) return;
         clearTimeout(holding);
-        holding = window.setTimeout(() => playing?.video === video && finish(true), CLIP_HOLD * 1000);
+        holding = window.setTimeout(() => playing?.video === video && finish(true), (clips[gift].hold ?? 0) * 1000);
       };
       video.muted = false;
       // A browser may refuse sound before the page has been clicked: then play it silent.

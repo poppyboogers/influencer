@@ -99,6 +99,8 @@ export interface Look {
   setBehind(texture: THREE.Texture | null): boolean;
   /** Coloured lights from the sides of the picture, on the character and the seat, until changed; null for none. */
   setWash(lights: WashLight[] | null): void;
+  /** Stream mode: shows / hides the flat seat picture (pose editor use). Returns false when there is nowhere to hide it (not stream mode). */
+  setSeatVisible(visible: boolean): boolean;
 }
 
 /** Stream mode (see stream.ts): its settings and the character's seat picture, if it has one. */
@@ -128,6 +130,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pl
       resize() {},
       setBehind: () => false,
       setWash: (lights) => wash.set(lights),
+      setSeatVisible: () => false,
     };
   }
 
@@ -165,10 +168,13 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pl
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.025;
   const cam = key.shadow.camera;
-  cam.left = cam.bottom = -1.5; // covers the whole figure with raised arms
-  cam.right = cam.top = 1.5;
-  cam.near = 2;
-  cam.far = 10;
+  // Wide enough for poses far from the normal standing centre (e.g. a character posed high
+  // overhead) — outside this box the shadow map clamps to its edge and can read as false shadow,
+  // making a distant figure look unlit even though the light itself has no falloff with distance.
+  cam.left = cam.bottom = -25;
+  cam.right = cam.top = 25;
+  cam.near = 0.1;
+  cam.far = 80;
   cam.updateProjectionMatrix();
 
   // Glow: the picture is drawn into a buffer that can hold values brighter than white, the
@@ -288,5 +294,9 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pl
       return !!lens;
     },
     setWash: (lights) => wash.set(lights),
+    setSeatVisible(visible) {
+      lens?.setSeatVisible(visible);
+      return !!lens;
+    },
   };
 }

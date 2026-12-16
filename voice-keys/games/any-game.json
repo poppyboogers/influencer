@@ -1,0 +1,20 @@
+{
+  "game": {
+    "name": "Any other game",
+    "folders": ["\\steamapps\\common\\", "\\epic games\\", "\\gog galaxy\\games\\", "\\gog games\\", "\\xboxgames\\"],
+    "never": ["\\steamapps\\common\\steamvr\\", "\\steamapps\\common\\marvelrivals\\", "\\steamapps\\common\\dota 2 beta\\"]
+  },
+  "meta": { "stop listening": "pause", "start listening": "resume" },
+  "commands": [
+    { "say": ["reload"], "key": "r" },
+    { "say": ["jump"], "key": "space" },
+    { "say": ["interact"], "key": "e" },
+    { "say": ["open map"], "key": "m" },
+    { "say": ["open inventory"], "key": "i" },
+    { "say": ["pause game"], "key": "esc" },
+    { "say": ["quick save"], "key": "f5" },
+    { "say": ["weapon one"], "key": "1" },
+    { "say": ["weapon two"], "key": "2" },
+    { "say": ["weapon three"], "key": "3" }
+  ]
+}

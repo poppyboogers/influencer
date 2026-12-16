@@ -21,12 +21,14 @@
       #panel b { font-weight: 600; color: #fff; }
       #panel hr { border: 0; border-top: 1px solid #444; margin: 8px 0; }
       #panel button { width: 100%; margin-top: 4px; background: #2c2f38; color: #ddd; border: 1px solid #555; border-radius: 4px; padding: 4px; cursor: pointer; }
+      #marquee { position: fixed; display: none; border: 1px dashed #3f6; background: rgba(51, 255, 102, 0.15); pointer-events: none; z-index: 50; }
     </style>
   </head>
   <body>
     <canvas id="stage"></canvas>
     <div id="info">Loading...</div>
     <div id="panel"></div>
+    <div id="marquee"></div>
     <script type="module" src="/src/viewer.ts"></script>
   </body>
 </html>

@@ -66,6 +66,62 @@ function characterList(): Plugin {
 }
 
 /**
+ * The pose editor's save/load store (dev server only): named poses for a character, in
+ * characters/<id>/<id>.poses.json. Each entry is { title, role, boneOverrides, camera? }.
+ *   GET    /api/poses/<id>            the whole file ({} if there is none yet)
+ *   POST   /api/poses/<id>            body { name, ...entry } merges that one named pose in
+ *   DELETE /api/poses/<id>/<name>     removes that one named pose
+ */
+function poseStore(): Plugin {
+  const fileFor = (id: string) => `characters/${id}/${id}.poses.json`;
+  return {
+    name: 'pose-store',
+    configureServer(server) {
+      server.middlewares.use('/api/poses', (req, res) => {
+        const parts = (req.url ?? '').replace(/^\//, '').split('?')[0].split('/');
+        const [id, name] = parts;
+        const reply = (status: number, body: unknown) => {
+          res.statusCode = status;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(body));
+        };
+        if (!id || !/^[\w-]+$/.test(id)) return reply(400, { ok: false, log: 'Unknown character' });
+        const file = fileFor(id);
+        const load = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
+        if (req.method === 'GET') return reply(200, load());
+        if (req.method === 'DELETE' && name) {
+          const poses = load();
+          delete poses[name];
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, JSON.stringify(poses, null, 2));
+          return reply(200, { ok: true });
+        }
+        if (req.method === 'POST') {
+          let text = '';
+          req.on('data', (chunk) => (text += chunk));
+          req.on('end', () => {
+            try {
+              const body = JSON.parse(text) as { name: string } & Record<string, unknown>;
+              if (!body.name || !/^[\w -]+$/.test(body.name)) return reply(400, { ok: false, log: 'Bad pose name' });
+              const poses = load();
+              const { name: poseName, ...entry } = body;
+              poses[poseName] = entry;
+              fs.mkdirSync(path.dirname(file), { recursive: true });
+              fs.writeFileSync(file, JSON.stringify(poses, null, 2));
+              reply(200, { ok: true });
+            } catch (err) {
+              reply(400, { ok: false, log: String(err) });
+            }
+          });
+          return;
+        }
+        reply(405, { ok: false, log: 'Unsupported method' });
+      });
+    },
+  };
+}
+
+/**
  * Lets the running app report what it measures while someone tests it (dev server only):
  * POST /api/debuglog appends the text sent to mocap-debug.log in the system temp folder.
  */
@@ -87,7 +143,7 @@ function debugLog(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [jointEditor(), characterList(), debugLog()],
+  plugins: [jointEditor(), characterList(), debugLog(), poseStore()],
   server: {
     // Always this port, and no other: if it is taken, the server is already running.
     port: 5183,

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pose editor - Character Mocap</title>
+    <link rel="icon" href="data:," />
+    <!--
+      Pose Vanduude (or ?character=<id>) by dragging a gizmo on each bone, inside the same square
+      camera frame a start/mid/end frame gets captured from, and save the result as a named pose.
+      Not part of the hosted site.
+    -->
+    <style>
+      html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font: 13px ui-monospace, Consolas, monospace; color: #ddd; }
+      #app { display: flex; height: 100%; }
+      #stageWrap { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      #stageBox { position: relative; width: 1024px; height: 1024px; box-shadow: 0 0 0 1px #333; }
+      #stage { background: #1a1a1a; touch-action: none; position: absolute; inset: 0; z-index: 1; }
+      #overlayImg, #overlayVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; opacity: 0.5; display: none; z-index: 2; }
+      #stageBox.underlay #stage { background: transparent; }
+      #stageBox.underlay #overlayImg, #stageBox.underlay #overlayVideo { z-index: 0; }
+      #side { width: 300px; flex: none; background: #181818; border-left: 1px solid #333; display: flex; flex-direction: column; overflow: hidden; }
+      #side section { padding: 10px; border-bottom: 1px solid #2a2a2a; flex: none; display: flex; flex-direction: column; min-height: 0; }
+      #side section.grow { flex: 1; }
+      #side section.collapsed { flex: none !important; }
+      #side h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #888; margin: 0 0 6px; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 5px; flex: none; }
+      #side h2::before { content: '\25bc'; font-size: 8px; color: #666; }
+      #side section.collapsed h2::before { content: '\25b6'; }
+      #side section.collapsed h2 { margin-bottom: 0; }
+      #side .sectionBody { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+      #side section.collapsed .sectionBody { display: none; }
+      #side input, #side select, #side button { font: inherit; background: #222; color: #ddd; border: 1px solid #555; border-radius: 4px; padding: 4px 6px; }
+      #side button { cursor: pointer; }
+      #side button.on, #side input:checked { border-color: #6cf; color: #6cf; }
+      #side button:hover { border-color: #888; }
+      .row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+      .row > * { flex: 1; }
+      .row > label { flex: none; }
+      #boneList { flex: 1; overflow-y: auto; }
+      .boneRow { padding: 3px 6px; cursor: pointer; border-radius: 3px; white-space: nowrap; }
+      .boneRow:hover { background: #242424; }
+      .boneRow.on { background: #264; color: #9fc; }
+      #timeGraph { position: relative; height: 64px; background: #111; border: 1px solid #333; border-radius: 4px; margin-bottom: 6px; cursor: pointer; flex: none; }
+      #timeGraph .midline { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #292929; pointer-events: none; }
+      #timeGraph .playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: #f66; pointer-events: none; }
+      #timeGraph .key { position: absolute; top: 50%; width: 12px; height: 12px; margin-left: -6px; margin-top: -6px; background: #6cf; border: 1px solid #adf; transform: rotate(45deg); cursor: ns-resize; touch-action: none; }
+      #timeGraph .key.on { background: #fc6; border-color: #fff; box-shadow: 0 0 4px #fc6; }
+      #timeGraph .key:hover { filter: brightness(1.3); }
+      #timeGraphEmpty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #555; font-size: 10px; text-align: center; padding: 0 8px; pointer-events: none; }
+      #newRow button { flex: 1; }
+      #status { padding: 8px 10px; color: #8ac; font-size: 12px; border-top: 1px solid #2a2a2a; }
+      #selected { color: #fc6; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stageWrap">
+        <div id="stageBox">
+          <canvas id="stage" width="1024" height="1024"></canvas>
+          <img id="overlayImg" alt="" />
+          <video id="overlayVideo" muted playsinline></video>
+        </div>
+      </div>
+      <div id="side">
+        <a id="sceneLink" href="/whale-scene.html" target="_blank" style="display:none; margin: 10px 10px 0;">&#8599; Open whale swim scene (path/camera)</a>
+        <section>
+          <h2>New / Save</h2>
+          <div class="sectionBody">
+            <div class="row" id="newRow"><button id="newPose">New pose</button><button id="newAnimation">New animation</button></div>
+            <div class="row" style="color:#888;font-size:11px" id="draftLabel">Editing: a one-off pose (not part of an animation).</div>
+            <div class="row"><input id="poseName" placeholder="pose name, e.g. motorcycle-mid" style="flex:1" /><button id="savePose" style="flex:none" title="Always saves the current frame as a standalone pose under the name on the left, even while an animation is open — separate from the animation name below. Click with the name blank to pick an existing pose to rename/overwrite.">Save pose</button></div>
+            <div class="row" id="poseNamePickerRow" style="display:none"><select id="poseNamePicker" style="flex:1"></select></div>
+            <div class="row"><input id="animName" placeholder="animation name, e.g. walkoff" style="flex:1" /><button id="saveAnimation" style="flex:none" title="Saves the currently open animation's keyframes under the name on the left.">Save animation</button></div>
+          </div>
+        </section>
+        <section>
+          <h2>Load</h2>
+          <div class="sectionBody">
+            <div class="row"><select id="loadPose" style="flex:1" title="Loads a pose (preview on the rig) or an animation (opens it for editing) — always just loads/previews, whether or not an animation is currently open."></select></div>
+            <div class="row"><button id="addPoseKeyframe" title="Adds the pose selected above as a new keyframe at the playhead of the currently open animation (or merges into the keyframe already there). Only works for a pose, not an animation, and only while an animation is open.">Add pose</button><button id="deletePose">Delete selected</button></div>
+          </div>
+        </section>
+        <section class="collapsed">
+          <h2>Overlay</h2>
+          <div class="sectionBody">
+            <div class="row"><input id="overlayFile" type="file" accept="image/*,video/*" style="flex:1" title="A picture, or a reference video — a video's own playback position follows the animation's frame timeline (scrub/play/drag a keyframe and the video seeks to match), for rotoscoping against real footage." /></div>
+            <div class="row"><label style="flex:none;width:60px">opacity</label><input id="overlayOpacity" type="range" min="0" max="100" value="50" style="flex:1" /><span id="overlayOpacityText" style="flex:none;width:34px;text-align:right">50%</span></div>
+            <div class="row"><label title="Puts the reference behind the character instead of over him (only visible around/through him, not blended over his whole silhouette)."><input type="checkbox" id="overlayUnderlay" /> underlay (behind character)</label></div>
+            <div class="row"><button id="overlayClear" style="flex:1">Clear overlay</button></div>
+          </div>
+        </section>
+        <section class="collapsed">
+          <h2 title="Wherever you leave the camera (drag/pan/zoom) is saved automatically with a pose, unless &quot;fix camera&quot; is checked. The fields below are only for the live webcam-to-pose transition's straight pull-back — optional, leave blank unless you need that.">Scene</h2>
+          <div class="sectionBody">
+            <div class="row"><label><input type="checkbox" id="hideBg" /> hide background (chair)</label></div>
+            <div class="row"><label><input type="checkbox" id="fixCamera" /> fix camera (ignore saved camera on load)</label></div>
+            <div class="row"><label style="flex:none;width:90px" title="For the live webcam-to-pose transition's straight pull-back only.">lerp distance</label><input id="camDistance" type="number" step="0.1" placeholder="(none)" /></div>
+            <div class="row"><label style="flex:none;width:90px">lerp look below</label><input id="camLookBelow" type="number" step="0.05" placeholder="(none)" /></div>
+            <div class="row"><button id="applyCamera" style="flex:1">Preview that pull-back</button></div>
+            <div class="row"><button id="pinCamera" style="flex:1" title="Capture the camera's current position/orbit-target. A saved pose uses this pinned value instead of whatever the camera happens to be at when you click Save.">Pin camera position</button><button id="recallCamera" style="flex:1" title="Jump the live camera back to the pinned position.">Jump to pinned camera</button></div>
+          </div>
+        </section>
+        <section id="modeRow">
+          <h2 title="Camera: middle-drag orbit, right-drag pan, wheel zoom. Left click: pick a bone / drag its gizmo.">Gizmo</h2>
+          <div class="sectionBody">
+            <div class="row">
+              <button data-mode="rotate" class="on">rotate</button>
+              <button data-mode="translate">translate</button>
+              <button data-mode="ik" title="Select a hand or foot, drag it — the arm/leg bends to reach it.">IK</button>
+            </div>
+            <div class="row">Selected: <span id="selected">(none)</span></div>
+            <div class="row">
+              <button id="selectParent">Select parent</button>
+            </div>
+            <div class="row">
+              <button id="resetSelected">Reset selected</button>
+              <button id="resetAll">Reset all</button>
+            </div>
+            <div class="row">
+              <button id="undo" style="flex:1">Undo (Ctrl+Z)</button>
+              <span id="historyCount" style="flex:none;color:#888;align-self:center">0/40</span>
+            </div>
+          </div>
+        </section>
+        <section>
+          <h2>Animation</h2>
+          <div class="sectionBody">
+            <div class="row" style="color:#888;font-size:11px" id="animLabel">No animation open — "New animation" above, or Load one.</div>
+            <div class="row"><label style="flex:none;width:70px">duration</label><input id="animDuration" type="number" step="0.1" min="0.1" value="2" style="flex:1" /><label style="flex:none">s</label></div>
+            <div class="row"><label title="Bones follow a curved (Catmull-Rom) path through their keyframe positions instead of straight lines between each pair — smoother arcs through 3+ keyframes. Saved with the animation."><input type="checkbox" id="smoothPath" /> curved bone path</label></div>
+            <div id="timeGraph" title="Click empty space to move the playhead there, click a diamond to seek/select it. Shift+click a diamond: select a range. Ctrl/Cmd+click: add to selection. Drag a diamond left/right to move it in time; drag it up/down to ease its transition toward ease-out (up) or ease-in (down)."><div class="playhead" id="playhead"></div><div class="midline"></div><div id="timeGraphEmpty">(no keyframes yet — the diamonds marking each one will appear here)</div></div>
+            <div class="row" id="keyInfo" style="color:#9fc;font-size:11px">No key selected.</div>
+            <div class="row">
+              <button id="setKey" style="flex:1">Set key at playhead</button>
+              <button id="deleteKeys">Delete selected</button>
+            </div>
+            <div class="row">
+              <button id="play">▶ Play</button>
+              <button id="stop">■ Stop</button>
+              <label style="flex:none"><input type="checkbox" id="loopPlayback" /> loop</label>
+            </div>
+            <div class="row"><input id="scrub" type="range" min="0" max="1000" value="0" style="flex:1" title="Scrub: drag to move the playhead." /></div>
+            <div class="row" style="color:#888;font-size:11px">
+              <span id="timeReadout">0.00s / 0.00s</span>
+              <label style="flex:none;margin-left:auto"><input type="checkbox" id="ghosting" checked /> ghosting (±5 frames)</label>
+            </div>
+          </div>
+        </section>
+        <section class="grow">
+          <h2>Bones</h2>
+          <div class="sectionBody">
+            <div id="boneList"></div>
+          </div>
+        </section>
+        <div id="status">Loading...</div>
+      </div>
+    </div>
+    <script>
+      // Collapsible sidebar sections: click a group's heading to fold/unfold it. Pure layout,
+      // no dependency on the Three.js side of the page.
+      for (const h2 of document.querySelectorAll('#side h2')) {
+        h2.onclick = () => h2.parentElement.classList.toggle('collapsed');
+      }
+    </script>
+    <script type="module" src="./src/poseEditor.ts"></script>
+  </body>
+</html>

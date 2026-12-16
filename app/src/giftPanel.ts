@@ -28,12 +28,21 @@ const BUILT_IN: ListedGift[] = [
   { name: 'Finger Heart', coins: 5 },
   { name: 'Dolphin', coins: 10 },
   { name: 'Doughnut', coins: 30 },
+  { name: 'Paper Crane', coins: 99 },
   { name: 'Hand Heart', coins: 100 },
   { name: 'Wanted Stars', coins: 100 },
   { name: 'Tsar', coins: 100 },
   { name: 'Game Controller', coins: 100 },
   { name: 'Confetti', coins: 100 },
   { name: 'Galaxy', coins: 1000 },
+  { name: 'Fireworks', coins: 1088 },
+  { name: 'Whale Diving', coins: 2150 },
+  { name: 'Motorcycle', coins: 2988 },
+  { name: 'Airplane', coins: 6000 },
+  { name: 'Sports Car', coins: 7000 },
+  { name: 'Interstellar', coins: 10000 },
+  { name: 'Rosa Nebula', coins: 15000 },
+  { name: 'Rocket', coins: 20000 },
   { name: 'Lion', coins: 29999 },
   { name: 'Universe', coins: 44999 },
 ];
@@ -62,7 +71,7 @@ export function createGiftPanel(send: (gift: GiftEvent) => void, hasScene: (name
   title.textContent = 'Gift test: click to send one, Shift+click for ten';
   title.style.cssText = 'font-weight:600;margin-bottom:4px';
   const keys = document.createElement('div');
-  keys.textContent = 'Keys while this panel is open. Press 1 for the cheap gifts: Q Rose, W GG, E TikTok, R GOAT, T Flame heart, Y blue balloons, U red balloons, I a 5-coin gift, O a 99-coin drop (Shift = ten). Press 2 for the 100-coin group on the same keys: Q Wanted Stars, W Tsar crown, E Hand Heart, R Game Controller, T Confetti. X plays the next sweep (its name shows in red over his head), Shift+X plays that one again. G closes the panel.';
+  keys.textContent = 'Click a gift to send it (Shift+click = ten). Keys while this panel is open: X plays the next sweep (its name shows in red over his head), Shift+X plays that one again. G closes the panel.';
   keys.style.cssText = 'margin-bottom:6px;color:#9aa3b5';
   const note = document.createElement('div');
   note.style.cssText = 'min-height:16px;margin-bottom:8px;color:#9aa3b5';
@@ -104,7 +113,7 @@ export function createGiftPanel(send: (gift: GiftEvent) => void, hasScene: (name
       button.append(picture, name, coins);
       button.addEventListener('click', (e) => {
         const count = e.shiftKey ? 10 : 1;
-        send({ user: 'test', gift: gift.name, count, coinsEach: gift.coins ?? null });
+        send({ user: 'tiki_tane88', gift: gift.name, count, coinsEach: gift.coins ?? null });
         note.textContent = ready ? `Sent ${count} x ${gift.name}` : `${gift.name} has no scene yet, so nothing happens`;
         button.blur(); // so the app's keys keep working
       });

@@ -1,6 +1,6 @@
 # Lion (29,999 coins)
 
-**Scene:** A huge alien predator steps out of the dark behind him and roars; he turns and roars back, and they hold it, face to face.
+**Scene:** The black background falls away to a sunny beach as a huge lion appears beneath him, already saddled and harnessed; he swings onto its back and it rears up roaring, then strides out through the surf as startled sunbathers scatter.
 
 ## What to give Runway
 
@@ -14,16 +14,16 @@ Settings: square (1:1), 10 seconds.
 
 ## Prompt
 
-> The alien in the floral shirt jerks back, arms up, as the black background falls into darkness lit red from below. Behind him a huge alien predator with a mane of spines steps out of the dark and roars, the blast flapping his shirt. He turns in his seat, bares his teeth and roars back, full snarl. They hold it, face to face, neither backing down. Square picture, one continuous shot, cinematic sci-fi lighting. The alien keeps the same face, skin and floral shirt throughout.
+> The alien in the floral shirt, arms flung up, watches as the black background falls away into a bright sunny beach. A huge lion appears beneath him, already fitted with a saddle and harness; he swings up onto its back, grips the harness, and it rears its head back and roars. It strides forward through the surf, water splashing round its paws, as sunbathers on the beach scatter and stare, a woman's little dog barking and straining at its leash. Square picture, one continuous shot, cinematic sci-fi lighting. The alien keeps the same face, skin and floral shirt throughout.
 
 ## End frame
 
-Vanduude and a huge alien predator face to face, both roaring, in a dark red-lit cave.
+Vanduude riding a huge roaring lion through the surf on a beach, startled sunbathers and a barking dog scattering round them.
 
 I cannot make this one: it needs something I have no picture of. Make it in Runway from the reference image and these words, and save it here as `end.png`:
 
-> A dark cave lit red from below. The alien in the floral shirt, seated, turned to face a huge alien predator with a mane of spines that looms over him; both are roaring at each other, jaws wide, face to face. Square picture, wide-angle lens.
+> A sunny beach. The alien in the floral shirt rides a huge lion, saddled and harnessed, wading through the surf; the lion's head is thrown back, roaring, teeth bared. Startled sunbathers scatter and stare around them, one woman's little dog barking and straining at its leash. Square picture, wide-angle lens.
 
 ## The sender's name
 
-Added by the app, never part of the clip. The roar blows the letters of the name past his head; they stick, quivering, across the picture.
+Added by the app, never part of the clip. The name is drawn in the wet sand ahead of the lion's paws, and washes away under the surf as it strides through.

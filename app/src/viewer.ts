@@ -34,11 +34,13 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x15161a);
 
+const DEFAULT_FOV = 35;
 const ortho = params.get('ortho')?.split(',').map(Number);
 const camera: THREE.PerspectiveCamera | THREE.OrthographicCamera = ortho
   ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100)
-  : new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+  : new THREE.PerspectiveCamera(DEFAULT_FOV, 1, 0.01, 100);
 const controls = new OrbitControls(camera, canvas);
+controls.zoomSpeed = 3;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x30343c, 1.6));
 const key = new THREE.DirectionalLight(0xffffff, 2.4);
@@ -74,6 +76,51 @@ const shaded: THREE.Mesh[] = [];
 const wires: THREE.Mesh[] = [];
 const texturedMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
 const plain = new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 0.75, metalness: 0.05 });
+let showWeightPaint = false;
+const weightPaintMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+/** Blender-style weight ramp: 0 blue -> cyan -> green -> yellow -> 1 red. */
+function weightColor(w: number): [number, number, number] {
+  const stops: [number, [number, number, number]][] = [
+    [0, [0, 0, 1]],
+    [0.25, [0, 1, 1]],
+    [0.5, [0, 1, 0]],
+    [0.75, [1, 1, 0]],
+    [1, [1, 0, 0]],
+  ];
+  const t = THREE.MathUtils.clamp(w, 0, 1);
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [t0, c0] = stops[i];
+    const [t1, c1] = stops[i + 1];
+    if (t <= t1) {
+      const f = (t - t0) / (t1 - t0 || 1);
+      return [c0[0] + (c1[0] - c0[0]) * f, c0[1] + (c1[1] - c0[1]) * f, c0[2] + (c1[2] - c0[2]) * f];
+    }
+  }
+  return [1, 0, 0];
+}
+function computeWeightColors(mesh: THREE.Mesh, boneName: string) {
+  const skinned = mesh as THREE.SkinnedMesh;
+  if (!skinned.isSkinnedMesh) return;
+  const geo = skinned.geometry;
+  const skinIndex = geo.attributes.skinIndex;
+  const skinWeight = geo.attributes.skinWeight;
+  const count = geo.attributes.position.count;
+  const boneIdx = skinned.skeleton.bones.findIndex((b) => b.name === boneName);
+  let colorAttr = geo.getAttribute('color') as THREE.BufferAttribute | undefined;
+  if (!colorAttr || colorAttr.count !== count) {
+    colorAttr = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+    geo.setAttribute('color', colorAttr);
+  }
+  for (let i = 0; i < count; i++) {
+    let w = 0;
+    if (boneIdx >= 0) {
+      for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === boneIdx) w += skinWeight.getComponent(i, k);
+    }
+    const [r, g, b] = weightColor(w);
+    colorAttr.setXYZ(i, r, g, b);
+  }
+  colorAttr.needsUpdate = true;
+}
 let skeletonHelper: BoneOverlay | null = null;
 let softBodies: SoftBodies | null = null;
 let modelRoot: THREE.Object3D | null = null;
@@ -82,15 +129,26 @@ const restPose = new Map<string, THREE.Quaternion>();
 const boneAngles = new Map<string, [number, number, number]>();
 
 function applyDisplay() {
+  // Weight paint follows whichever joint dot is selected (clicking one is how most people "pick a
+  // bone" in this editor), falling back to the pose Bone dropdown when nothing is selected there.
+  const selectedJoint = [...selectedJoints][0];
+  const paintBone = selectedJoint ? selectedJoint.replace(/:tail$/, '') : (panel.querySelector('#bone') as HTMLSelectElement | null)?.value;
   for (const m of shaded) {
     m.visible = wireMode !== 2;
-    m.material = showTexture ? texturedMaterials.get(m)! : plain;
+    if (showWeightPaint && paintBone) {
+      computeWeightColors(m, paintBone);
+      m.material = weightPaintMaterial;
+    } else {
+      m.material = showTexture ? texturedMaterials.get(m)! : plain;
+    }
   }
   for (const w of wires) w.visible = wireMode !== 0;
   if (skeletonHelper) skeletonHelper.visible = showSkeleton;
+  for (const dot of jointDots.values()) dot.visible = showSkeleton;
   (panel.querySelector('#wire') as HTMLSelectElement).value = String(wireMode);
   (panel.querySelector('#skel') as HTMLInputElement).checked = showSkeleton;
   (panel.querySelector('#tex') as HTMLInputElement).checked = showTexture;
+  (panel.querySelector('#wpaint') as HTMLInputElement).checked = showWeightPaint;
 }
 
 function applyBone(name: string) {
@@ -120,6 +178,59 @@ function applyShape(name: string) {
 // recomputed when the joints are saved and the model is re-rigged.
 const jointPos = new Map<string, [number, number, number]>();
 const jointMoved = new Set<string>();
+const jointDots = new Map<string, THREE.Mesh>();
+const selectedJoints = new Set<string>();
+function refreshDotHighlight() {
+  for (const [name, dot] of jointDots) {
+    (dot.material as THREE.MeshBasicMaterial).color.set(selectedJoints.has(name) ? 0xffee33 : 0x33ff66);
+  }
+}
+
+// Undo history for joint moves: a snapshot of every joint's position, taken right before each
+// drag or typed edit (coalesced into one entry per gesture), up to 40 deep. Separate from "Undo
+// this joint's saved edit", which only reverts one joint back to its last *saved* position.
+const JOINT_HISTORY_LIMIT = 40;
+const jointHistory: Map<string, [number, number, number]>[] = [];
+let jointEditPushed = false;
+function jointHistoryCountEl() {
+  return panel.querySelector('#jhistoryCount') as HTMLSpanElement;
+}
+function pushJointHistory() {
+  const snap = new Map<string, [number, number, number]>();
+  for (const [k, v] of jointPos) snap.set(k, [...v]);
+  jointHistory.push(snap);
+  if (jointHistory.length > JOINT_HISTORY_LIMIT) jointHistory.shift();
+  jointHistoryCountEl().textContent = `${jointHistory.length}/${JOINT_HISTORY_LIMIT}`;
+}
+function ensureJointHistoryPushed() {
+  if (jointEditPushed) return;
+  pushJointHistory();
+  jointEditPushed = true;
+}
+function jointDepth(name: string): number {
+  let d = 0;
+  let b: THREE.Object3D | null = bones.get(name.endsWith(':tail') ? name.slice(0, -5) : name) ?? null;
+  while (b && b.parent && bones.has((b.parent as THREE.Bone).name)) {
+    d++;
+    b = b.parent;
+  }
+  return d;
+}
+function undoJointMove() {
+  const snap = jointHistory.pop();
+  if (!snap) return;
+  jointEditPushed = false;
+  for (const name of [...snap.keys()].sort((a, b) => jointDepth(a) - jointDepth(b))) moveJoint(name, snap.get(name)!);
+  jointHistoryCountEl().textContent = `${jointHistory.length}/${JOINT_HISTORY_LIMIT}`;
+  syncJoint();
+  placeHandle();
+}
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    undoJointMove();
+  }
+});
 const marker = new THREE.Mesh(
   new THREE.SphereGeometry(0.012, 16, 12),
   new THREE.MeshBasicMaterial({ color: 0xff3b30, depthTest: false, transparent: true }),
@@ -130,8 +241,16 @@ scene.add(marker);
 const otherSide = (name: string) => (/^left/.test(name) ? name.replace(/^left/, 'right') : /^right/.test(name) ? name.replace(/^right/, 'left') : null);
 
 function moveJoint(name: string, pos: [number, number, number]) {
+  if (name.endsWith(':tail')) {
+    // A free end (fin/fluke tip): no bone or mesh to update live, it only affects re-rigging.
+    if (!jointPos.has(name)) return;
+    jointPos.set(name, pos);
+    jointMoved.add(name);
+    return;
+  }
   const bone = bones.get(name);
   if (!bone || !jointPos.has(name)) return;
+  const oldPos = jointPos.get(name)!;
   jointPos.set(name, pos);
   jointMoved.add(name);
   const parent = jointPos.get(bone.parent?.name ?? '');
@@ -141,6 +260,11 @@ function moveJoint(name: string, pos: [number, number, number]) {
     const c = jointPos.get(child.name);
     if (c) child.position.set(c[0] - pos[0], c[1] - pos[1], c[2] - pos[2]);
   }
+  // A leaf bone's own free end (its ":tail" point) has no bone to stay anchored by the loop above —
+  // it rigidly follows the same move instead, same as the rebuild script does when re-rigging.
+  const tailName = `${name}:tail`;
+  const tailPos = jointPos.get(tailName);
+  if (tailPos) jointPos.set(tailName, [tailPos[0] + pos[0] - oldPos[0], tailPos[1] + pos[1] - oldPos[1], tailPos[2] + pos[2] - oldPos[2]]);
   // The mesh is bound to the joint's new place, so it does not move.
   modelRoot?.traverse((o) => {
     const skeleton = (o as THREE.SkinnedMesh).skeleton;
@@ -148,6 +272,25 @@ function moveJoint(name: string, pos: [number, number, number]) {
     if (index >= 0) skeleton.boneInverses[index].makeTranslation(-pos[0], -pos[1], -pos[2]);
   });
   softBodies?.moveJoint(name, pos);
+}
+
+const tailOffsetScratch = new THREE.Vector3();
+const tailQuatScratch = new THREE.Quaternion();
+/** World position of a joint dot — handles both real bones and "<bone>:tail" free-end points. */
+function jointWorldPos(name: string, out: THREE.Vector3): THREE.Vector3 | undefined {
+  const tailOf = name.endsWith(':tail') ? name.slice(0, -5) : null;
+  const bone = bones.get(tailOf ?? name);
+  if (!bone) return undefined;
+  bone.getWorldPosition(out);
+  if (tailOf) {
+    const basePos = jointPos.get(tailOf);
+    const tailPos = jointPos.get(name);
+    if (!basePos || !tailPos) return undefined;
+    tailOffsetScratch.set(tailPos[0] - basePos[0], tailPos[1] - basePos[1], tailPos[2] - basePos[2]);
+    tailOffsetScratch.applyQuaternion(bone.getWorldQuaternion(tailQuatScratch));
+    out.add(tailOffsetScratch);
+  }
+  return out;
 }
 
 // The move handle (red / green / blue arrows) that sits on the selected joint.
@@ -165,20 +308,34 @@ let draggingHandle = false;
 handle.addEventListener('dragging-changed', (e) => {
   draggingHandle = e.value as boolean;
   controls.enabled = !draggingHandle; // do not orbit while a joint is being dragged
+  if (!draggingHandle) jointEditPushed = false; // next drag starts its own history entry
 });
 const lastHandle = new THREE.Vector3();
 const handleDelta = new THREE.Vector3();
 const parentTurn = new THREE.Quaternion();
 handle.addEventListener('objectChange', () => {
-  const name = (panel.querySelector('#joint') as HTMLSelectElement).value;
-  const bone = bones.get(name);
-  const pos = jointPos.get(name);
-  if (!bone || !pos) return;
-  // The drag is measured on screen in the current pose; turn it back into the rest pose the joints are stored in.
+  // The drag is measured on screen in the current pose; turn it back into the rest pose the joints
+  // are stored in, using the dragged joint's own rotation basis (its parent's current world
+  // rotation). With more than one joint selected, that basis can differ per joint — e.g. a bone
+  // and its own child use different parents — which would drag them apart instead of together, so
+  // the whole group instead shares ONE basis (the first selected joint's) to move together rigidly.
   handleDelta.copy(handleTarget.position).sub(lastHandle);
   lastHandle.copy(handleTarget.position);
-  if (bone.parent) handleDelta.applyQuaternion(bone.parent.getWorldQuaternion(parentTurn).invert());
-  editJoint(name, [pos[0] + handleDelta.x, pos[1] + handleDelta.y, pos[2] + handleDelta.z]);
+  const targets = selectedJoints.size > 0 ? [...selectedJoints] : [(panel.querySelector('#joint') as HTMLSelectElement).value];
+  let sharedRotBasis: THREE.Object3D | null | undefined;
+  for (const name of targets) {
+    const tailOf = name.endsWith(':tail') ? name.slice(0, -5) : null;
+    const bone = bones.get(tailOf ?? name);
+    const pos = jointPos.get(name);
+    if (!bone || !pos) continue;
+    const delta = handleDelta.clone();
+    // A tip is expressed relative to its own bone's frame; an ordinary joint, relative to its parent's.
+    const ownRotBasis = tailOf ? bone : bone.parent;
+    if (sharedRotBasis === undefined) sharedRotBasis = ownRotBasis;
+    const rotBasis = targets.length > 1 ? sharedRotBasis : ownRotBasis;
+    if (rotBasis) delta.applyQuaternion(rotBasis.getWorldQuaternion(parentTurn).invert());
+    editJoint(name, [pos[0] + delta.x, pos[1] + delta.y, pos[2] + delta.z]);
+  }
   syncJoint();
 });
 
@@ -187,6 +344,7 @@ handle.addEventListener('objectChange', () => {
  * left/right (both in or both out); with "Mirror Y and Z" on it takes the same depth and height.
  */
 function editJoint(name: string, pos: [number, number, number]) {
+  ensureJointHistoryPushed();
   moveJoint(name, pos);
   const twin = otherSide(name);
   const twinPos = twin && jointPos.get(twin);
@@ -199,11 +357,35 @@ function editJoint(name: string, pos: [number, number, number]) {
   (panel.querySelector('#jstatus') as HTMLDivElement).textContent = `${jointMoved.size} joint(s) moved, not saved yet.`;
 }
 
-/** Shows the handle on a joint and selects it in the panel. */
+/** Shows the handle on a single joint and selects it in the panel (clears any multi-selection). */
 function selectJoint(name: string) {
   if (!jointPos.has(name)) return;
+  selectedJoints.clear();
+  selectedJoints.add(name);
+  jointEditPushed = false;
+  refreshDotHighlight();
   (panel.querySelector('#joint') as HTMLSelectElement).value = name;
-  marker.visible = true;
+  showSkeleton = true;
+  applyDisplay();
+  handle.attach(handleTarget);
+  handle.enabled = true;
+  handleGizmo.visible = true;
+  syncJoint();
+  placeHandle();
+}
+/** Marquee-select result: any number of joints, moved together as one rigid group. */
+function selectJoints(names: string[]) {
+  selectedJoints.clear();
+  for (const n of names) selectedJoints.add(n);
+  jointEditPushed = false;
+  refreshDotHighlight();
+  if (selectedJoints.size === 0) {
+    marker.visible = false;
+    handle.enabled = false;
+    handleGizmo.visible = false;
+    return;
+  }
+  (panel.querySelector('#joint') as HTMLSelectElement).value = names[0];
   showSkeleton = true;
   applyDisplay();
   handle.attach(handleTarget);
@@ -213,39 +395,113 @@ function selectJoint(name: string) {
   placeHandle();
 }
 const jointWorld = new THREE.Vector3();
-/** Keeps the handle and the red dot on the selected joint as the model is posed. */
+/** Keeps the handle (and, with one joint selected, the red dot) on the selection as the model is posed. */
 function placeHandle() {
-  const bone = bones.get((panel.querySelector('#joint') as HTMLSelectElement).value);
-  if (!bone || !marker.visible) return;
+  if (selectedJoints.size === 0) return;
   modelRoot?.updateMatrixWorld(true);
-  bone.getWorldPosition(jointWorld);
-  marker.position.copy(jointWorld);
+  if (selectedJoints.size === 1) {
+    const [name] = selectedJoints;
+    if (!jointWorldPos(name, jointWorld)) return;
+    marker.position.copy(jointWorld);
+    marker.visible = true;
+    if (!draggingHandle) {
+      handleTarget.position.copy(jointWorld);
+      lastHandle.copy(jointWorld);
+    }
+    return;
+  }
+  marker.visible = false;
+  const centroid = new THREE.Vector3();
+  let n = 0;
+  for (const name of selectedJoints) {
+    if (jointWorldPos(name, jointWorld)) {
+      centroid.add(jointWorld);
+      n++;
+    }
+  }
+  if (n === 0) return;
+  centroid.divideScalar(n);
   if (!draggingHandle) {
-    handleTarget.position.copy(jointWorld);
-    lastHandle.copy(jointWorld);
+    handleTarget.position.copy(centroid);
+    lastHandle.copy(centroid);
   }
 }
 
 // Click a joint dot to select it (a click, not a drag: dragging still orbits the view).
+// Shift-drag instead draws a marquee box: every joint dot projecting inside it gets selected,
+// including ones hidden behind the mesh from this angle (there is no depth/occlusion test here).
 let pressAt: [number, number] | null = null;
-canvas.addEventListener('pointerdown', (e) => (pressAt = [e.clientX, e.clientY]));
+let marqueeStart: [number, number] | null = null;
+const marqueeEl = document.querySelector<HTMLDivElement>('#marquee')!;
+canvas.addEventListener('pointerdown', (e) => {
+  pressAt = [e.clientX, e.clientY];
+  if (e.shiftKey && e.button === 0 && jointPos.size) {
+    marqueeStart = pressAt;
+    controls.enabled = false;
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!marqueeStart) return;
+  const x0 = Math.min(marqueeStart[0], e.clientX);
+  const x1 = Math.max(marqueeStart[0], e.clientX);
+  const y0 = Math.min(marqueeStart[1], e.clientY);
+  const y1 = Math.max(marqueeStart[1], e.clientY);
+  marqueeEl.style.left = `${x0}px`;
+  marqueeEl.style.top = `${y0}px`;
+  marqueeEl.style.width = `${x1 - x0}px`;
+  marqueeEl.style.height = `${y1 - y0}px`;
+  marqueeEl.style.display = 'block';
+});
 canvas.addEventListener('pointerup', (e) => {
+  if (marqueeStart) {
+    const [sx, sy] = marqueeStart;
+    const x0 = Math.min(sx, e.clientX);
+    const x1 = Math.max(sx, e.clientX);
+    const y0 = Math.min(sy, e.clientY);
+    const y1 = Math.max(sy, e.clientY);
+    marqueeEl.style.display = 'none';
+    marqueeStart = null;
+    controls.enabled = true;
+    pressAt = null;
+    if (x1 - x0 < 3 && y1 - y0 < 3) return; // a shift-click, not a drag: treat as no-op
+    const rect = canvas.getBoundingClientRect();
+    const hits: string[] = [];
+    for (const name of jointPos.keys()) {
+      if (!jointWorldPos(name, jointWorld)) continue;
+      jointWorld.project(camera);
+      if (jointWorld.z < -1 || jointWorld.z > 1) continue; // behind the camera
+      const sx2 = rect.left + ((jointWorld.x + 1) / 2) * rect.width;
+      const sy2 = rect.top + ((1 - jointWorld.y) / 2) * rect.height;
+      if (sx2 >= x0 && sx2 <= x1 && sy2 >= y0 && sy2 <= y1) hits.push(name);
+    }
+    selectJoints(hits);
+    return;
+  }
   if (!pressAt || draggingHandle || handle.axis || !jointPos.size) return;
   if (Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 4) return;
   const rect = canvas.getBoundingClientRect();
-  let best: string | null = null;
-  let bestGap = 16; // pixels
+  const candidates: { name: string; gap: number }[] = [];
   for (const name of jointPos.keys()) {
-    const bone = bones.get(name);
-    if (!bone) continue;
-    bone.getWorldPosition(jointWorld).project(camera);
+    if (!jointWorldPos(name, jointWorld)) continue;
+    jointWorld.project(camera);
     const gap = Math.hypot(rect.left + ((jointWorld.x + 1) / 2) * rect.width - e.clientX, rect.top + ((1 - jointWorld.y) / 2) * rect.height - e.clientY);
-    if (gap < bestGap) {
-      bestGap = gap;
-      best = name;
-    }
+    if (gap < 16) candidates.push({ name, gap });
   }
-  if (best) selectJoint(best);
+  if (!candidates.length) return;
+  candidates.sort((a, b) => a.gap - b.gap);
+  // Some joints sit exactly on top of each other in model space (e.g. tailBase/leftFluke/rightFluke
+  // all start at the same hub point), so the closest one alone cannot tell them apart: clicking
+  // again on the same cluster, while one of its members is already selected, cycles to the next.
+  const CLUSTER_EPS = 3; // pixels
+  const cluster = candidates.filter((c) => c.gap <= candidates[0].gap + CLUSTER_EPS).map((c) => c.name);
+  const current = selectedJoints.size === 1 ? [...selectedJoints][0] : null;
+  let pick = candidates[0].name;
+  if (cluster.length > 1 && current && cluster.includes(current)) {
+    pick = cluster[(cluster.indexOf(current) + 1) % cluster.length];
+  }
+  selectJoint(pick);
+  (panel.querySelector('#jcluster') as HTMLDivElement).textContent =
+    cluster.length > 1 ? `${cluster.length} joints share this spot (${cluster.join(', ')}) — click again to cycle to the next one.` : '';
 });
 
 function syncJoint() {
@@ -285,6 +541,7 @@ panel.innerHTML = `
   </select></label>
   <label><input type="checkbox" id="tex" checked> Texture</label>
   <label><input type="checkbox" id="skel"> Skeleton</label>
+  <label><input type="checkbox" id="wpaint"> Weight paint (selected bone)</label>
   <div id="rig" hidden>
     <hr>
     <label>Bone <select id="bone"></select></label>
@@ -306,7 +563,10 @@ panel.innerHTML = `
       <label>Z up <input type="number" id="jz" step="0.005"></label>
       <label><input type="checkbox" id="jmirrorx" checked> Mirror X (other side moves opposite)</label>
       <label><input type="checkbox" id="jmirror" checked> Mirror Y and Z to the other side</label>
+      <div class="hint">Shift-drag a box to select several joints at once (even ones hidden behind the mesh) and move them together.</div>
       <div class="hint" id="jstatus">Click a green joint dot on the model, then drag the arrows that appear on it (or type values here). Axes as in Blender.</div>
+      <div class="hint" id="jcluster"></div>
+      <button id="jmoveundo">Undo move (Ctrl+Z) — <span id="jhistoryCount">0/40</span></button>
       <button id="jsave">Save joints and re-rig</button>
       <button id="jundo">Undo this joint's saved edit</button>
     </div>
@@ -330,7 +590,14 @@ panel.querySelector('#skel')!.addEventListener('change', (e) => {
   showSkeleton = (e.target as HTMLInputElement).checked;
   applyDisplay();
 });
-panel.querySelector('#bone')!.addEventListener('change', syncSliders);
+panel.querySelector('#wpaint')!.addEventListener('change', (e) => {
+  showWeightPaint = (e.target as HTMLInputElement).checked;
+  applyDisplay();
+});
+panel.querySelector('#bone')!.addEventListener('change', () => {
+  syncSliders();
+  if (showWeightPaint) applyDisplay();
+});
 panel.querySelector('#reset')!.addEventListener('click', resetPose);
 ['rx', 'ry', 'rz'].forEach((id, i) => {
   panel.querySelector(`#${id}`)!.addEventListener('input', (e) => {
@@ -342,7 +609,58 @@ panel.querySelector('#reset')!.addEventListener('click', resetPose);
     syncSliders();
   });
 });
+// Blender-style numpad view snaps: 1/3/7 = front/side/top, Ctrl+same = the opposite side.
+// Keeps the current zoom distance and orbit pivot, only the viewing angle changes.
+function setView(yawDeg: number, pitchDeg: number) {
+  const dist = camera.position.distanceTo(controls.target);
+  const yawRad = THREE.MathUtils.degToRad(yawDeg);
+  const pitchRad = THREE.MathUtils.degToRad(pitchDeg);
+  camera.position.set(
+    controls.target.x + dist * Math.sin(yawRad) * Math.cos(pitchRad),
+    controls.target.y + dist * Math.sin(pitchRad),
+    controls.target.z + dist * Math.cos(yawRad) * Math.cos(pitchRad),
+  );
+  controls.update();
+}
+const NUMPAD_VIEWS: Record<string, [number, number]> = {
+  Numpad1: [0, 0], // front
+  Numpad3: [90, 0], // side
+  Numpad7: [0, 90], // top
+};
+// Numpad 5: toggle a near-orthographic view (true ortho needs a different camera class, so this
+// narrows the FOV to ~0 and pulls back to compensate, same trick as the whale's own "view" framing).
+const NARROW_FOV = 1.5;
+let orthoApprox = false;
+let defaultFar = 0;
+function toggleOrthoApprox() {
+  if (!(camera instanceof THREE.PerspectiveCamera)) return; // already a true orthographic camera (?ortho=)
+  if (!defaultFar) defaultFar = camera.far;
+  const fromFov = camera.fov;
+  const toFov = orthoApprox ? DEFAULT_FOV : NARROW_FOV;
+  const dist = camera.position.distanceTo(controls.target);
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const newDist = (dist * Math.tan(THREE.MathUtils.degToRad(fromFov / 2))) / Math.tan(THREE.MathUtils.degToRad(toFov / 2));
+  camera.position.copy(controls.target).addScaledVector(dir, newDist);
+  camera.fov = toFov;
+  // Pulling the camera back this far would put it beyond the default far clip plane (the model
+  // would be entirely clipped away, not just small) — push the plane out to match while narrowed.
+  camera.far = orthoApprox ? defaultFar : newDist * 1.5;
+  camera.updateProjectionMatrix();
+  controls.update();
+  orthoApprox = !orthoApprox;
+}
 window.addEventListener('keydown', (e) => {
+  if (NUMPAD_VIEWS[e.code]) {
+    const [yawDeg, pitchDeg] = NUMPAD_VIEWS[e.code];
+    setView(e.ctrlKey ? yawDeg + 180 : yawDeg, e.ctrlKey ? -pitchDeg : pitchDeg);
+    e.preventDefault();
+    return;
+  }
+  if (e.code === 'Numpad5') {
+    toggleOrthoApprox();
+    e.preventDefault();
+    return;
+  }
   if ((e.target as HTMLElement).tagName === 'SELECT') return;
   const k = e.key.toLowerCase();
   if (k === 'w') wireMode = (wireMode + 1) % 3;
@@ -405,7 +723,9 @@ new GLTFLoader().load(
 
     // Joint editor: every ordinary bone, at the rest position the rig script recorded.
     let rigRest: Record<string, [number, number, number]> | undefined;
+    let rigRestTails: Record<string, [number, number, number]> | undefined;
     for (const b of bones.values()) if (b.userData.restPositions) rigRest = b.userData.restPositions;
+    for (const b of bones.values()) if (b.userData.restTails) rigRestTails = b.userData.restTails;
     const characterId = file.replace(/^.*\//, '').replace(/\.rigged\.glb$/, '');
     if (rigRest && file.endsWith('.rigged.glb')) {
       const select = panel.querySelector('#joint') as HTMLSelectElement;
@@ -413,18 +733,49 @@ new GLTFLoader().load(
         jointPos.set(name, [pos[0], pos[1], pos[2]]);
         select.add(new Option(name, name));
       }
+      // A leaf bone (a fluke, a fin tip — nothing parented to it) has a free end that is not shared
+      // with any other bone's joint. Give that end its own draggable point too, saved separately
+      // (as "<name>:tail") so moving it does not drag the bone's own base along with it.
+      const hasChild = new Set([...bones.values()].map((b) => b.parent?.name).filter((n): n is string => !!n));
+      if (rigRestTails) {
+        for (const [name, tail] of Object.entries(rigRestTails)) {
+          if (hasChild.has(name) || !jointPos.has(name)) continue;
+          jointPos.set(`${name}:tail`, [tail[0], tail[1], tail[2]]);
+          select.add(new Option(`${name} (tip)`, `${name}:tail`));
+        }
+      }
+      // A small, always-visible, clickable dot at every joint (not just the selected one — that's
+      // what the single red `marker` above is for) — sized relative to the model so it reads at
+      // any character's scale, not just a human-sized one.
+      let span = 0;
+      for (const p of jointPos.values()) span = Math.max(span, Math.hypot(p[0], p[1], p[2]));
+      const dotRadius = Math.max(span * 0.012, 0.02);
+      const dotGeo = new THREE.SphereGeometry(dotRadius, 12, 8);
+      const dotMat = new THREE.MeshBasicMaterial({ color: 0x33ff66, depthTest: false, transparent: true, opacity: 0.85 });
+      for (const name of jointPos.keys()) {
+        const dot = new THREE.Mesh(dotGeo, dotMat.clone());
+        dot.renderOrder = 15;
+        dot.visible = showSkeleton;
+        dot.userData.jointName = name;
+        scene.add(dot);
+        jointDots.set(name, dot);
+      }
+      marker.geometry.dispose();
+      marker.geometry = new THREE.SphereGeometry(dotRadius * 1.6, 16, 12); // a bit bigger: stands out as "selected"
       select.value = jointPos.has('leftUpperArm') ? 'leftUpperArm' : select.value;
       (panel.querySelector('#joints') as HTMLDivElement).hidden = false;
       const status = panel.querySelector('#jstatus') as HTMLDivElement;
       select.addEventListener('change', () => selectJoint(select.value));
       ['jx', 'jy', 'jz'].forEach((inputId) => {
-        panel.querySelector(`#${inputId}`)!.addEventListener('input', () => {
+        const input = panel.querySelector(`#${inputId}`)!;
+        input.addEventListener('input', () => {
           const value = (q: string) => Number((panel.querySelector(q) as HTMLInputElement).value);
           const name = select.value;
           if (![value('#jx'), value('#jy'), value('#jz')].every(Number.isFinite)) return;
-          if (!marker.visible) selectJoint(name);
+          if (selectedJoints.size === 0) selectJoint(name);
           editJoint(name, [value('#jx'), value('#jz'), -value('#jy')]);
         });
+        input.addEventListener('change', () => (jointEditPushed = false)); // next edit is a new undo step
       });
       const send = async (body: Record<string, number[] | null>) => {
         status.textContent = 'Saving and re-rigging (a few seconds)...';
@@ -437,6 +788,7 @@ new GLTFLoader().load(
           status.textContent = `Could not save: ${(err as Error).message}`;
         }
       };
+      panel.querySelector('#jmoveundo')!.addEventListener('click', undoJointMove);
       panel.querySelector('#jsave')!.addEventListener('click', () => {
         void send(Object.fromEntries([...jointMoved].map((name) => [name, jointPos.get(name)!])));
       });
@@ -521,9 +873,10 @@ renderer.setAnimationLoop(() => {
   controls.update();
   softBodies?.update(dt);
   placeHandle();
-  if (skeletonHelper?.visible && modelRoot) {
-    modelRoot.updateMatrixWorld(true);
-    skeletonHelper.update();
+  if (modelRoot) modelRoot.updateMatrixWorld(true);
+  if (skeletonHelper?.visible) skeletonHelper.update();
+  for (const [name, dot] of jointDots) {
+    if (jointWorldPos(name, jointWorld)) dot.position.copy(jointWorld);
   }
   renderer.render(scene, camera);
 });

@@ -1,16 +1,17 @@
 """
-Voice commands for Star Citizen: hears a phrase on the microphone, presses the bound key in the
-game and answers with a clip from the chosen voice pack. Everything runs on this PC.
+Voice commands for games: hears a phrase on the microphone, presses the bound key in the game in
+front and answers with a clip from the chosen voice pack. Everything runs on this PC.
 
-    python voice_keys.py                 listen, press keys only while Star Citizen is focused
+    python voice_keys.py                 listen, press keys only while a game is focused
     python voice_keys.py --dry-run       listen, print what would be pressed, press nothing
     python voice_keys.py --any-window    press keys in whatever window is focused (Notepad test)
     python voice_keys.py --text          type phrases instead of speaking them (implies --dry-run)
     python voice_keys.py --wav FILE      recognise a 16 kHz mono WAV instead of the microphone
     python voice_keys.py --list-devices  show microphones and speakers
     python voice_keys.py --pack NAME     use another voice pack from packs/
+    python voice_keys.py --game NAME     use one game's phrases only (part of its name is enough)
 
-Phrases, keys and settings are in commands.json. Voice clips are packs/<pack>/audio/<event>_<n>.mp3.
+Settings and Star Citizen's phrases are in commands.json; other games' are in games/ (see its README). Voice clips are packs/<pack>/audio/<event>_<n>.mp3.
 """
 
 from __future__ import annotations
@@ -141,7 +142,7 @@ kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
 
 
 def focused_window() -> tuple[str, str]:
-    """(window title, program file name) of the focused window; the name is '' if it cannot be read."""
+    """(window title, full program path) of the focused window; the path is '' if it cannot be read."""
     hwnd = user32.GetForegroundWindow()
     if not hwnd:
         return "", ""
@@ -155,17 +156,29 @@ def focused_window() -> tuple[str, str]:
         buf = ctypes.create_unicode_buffer(1024)
         size = wintypes.DWORD(1024)
         if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
-            name = Path(buf.value).name
+            name = buf.value
         kernel32.CloseHandle(handle)
     return title.value, name
 
 
-def game_focused(settings: dict) -> bool:
-    title, name = focused_window()
-    if name:
-        return name.lower() == settings["game_process"].lower()
-    # An anti-cheat can hide the program name: fall back to the exact window title.
-    return title.strip().lower() == settings["game_window_title"].lower()
+class Game:
+    """Which windows a set of phrases belongs to: the "game" part of a file in games/."""
+
+    def __init__(self, info: dict):
+        self.name: str = info["name"]
+        self.process = [p.lower() for p in info.get("process", [])]
+        self.title = info.get("window_title", "").strip().lower()
+        self.folders = [f.lower() for f in info.get("folders", [])]
+        self.never = [f.lower() for f in info.get("never", [])]
+
+    def matches(self, title: str, path: str) -> bool:
+        if not path:
+            # An anti-cheat can hide the program name: fall back to the exact window title.
+            return bool(self.title) and title.strip().lower() == self.title
+        path = path.lower()
+        if self.process:
+            return Path(path).name in self.process
+        return any(f in path for f in self.folders) and not any(f in path for f in self.never)
 
 
 # --------------------------------------------------------------------------------------------
@@ -247,8 +260,9 @@ def _beep() -> None:
 # --------------------------------------------------------------------------------------------
 
 class Commands:
-    def __init__(self, config: dict, pack: VoicePack, dry_run: bool, any_window: bool):
-        self.settings = config["settings"]
+    def __init__(self, config: dict, settings: dict, game: Game, pack: VoicePack, dry_run: bool, any_window: bool):
+        self.settings = settings
+        self.game = game
         self.pack = pack
         self.dry_run = dry_run
         self.any_window = any_window
@@ -269,13 +283,13 @@ class Commands:
         for phrase, action in config.get("meta", {}).items():
             key = prefix + phrase.lower()
             if key in self.by_phrase:
-                raise SystemExit(f'"{phrase}" is both a command and a meta phrase in commands.json')
+                raise SystemExit(f'"{phrase}" is both a command and a meta phrase for {game.name}')
             self.meta[key] = action
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _add(self, phrase: str, command: dict) -> None:
         if phrase in self.by_phrase:
-            raise SystemExit(f'The phrase "{phrase}" is used by two commands in commands.json')
+            raise SystemExit(f'The phrase "{phrase}" is used by two commands for {self.game.name}')
         self.by_phrase[phrase] = command
 
     @property
@@ -308,10 +322,11 @@ class Commands:
         if now - self.last_fired < self.settings["command_gap_seconds"]:
             log(f'heard "{phrase}"  ->  ignored (too soon after the last command)')
             return
-        if not self.dry_run and not self.any_window and not game_focused(self.settings):
-            title, _ = focused_window()
-            log(f'heard "{phrase}"  ->  ignored (Star Citizen is not the focused window: "{title[:40]}")')
-            return
+        if not self.dry_run and not self.any_window:
+            title, path = focused_window()
+            if not self.game.matches(title, path):
+                log(f'heard "{phrase}"  ->  ignored ({self.game.name} is not the focused window: "{title[:40]}")')
+                return
 
         state = command.get("state")
         if state and self.states.get(state[0]) == state[1]:
@@ -356,12 +371,16 @@ def log(text: str) -> None:
 # Listening
 # --------------------------------------------------------------------------------------------
 
-def make_recognizer(phrases: list[str]):
+def load_model():
     import vosk
     vosk.SetLogLevel(-1)
     if not MODEL_DIR.is_dir():
         raise SystemExit(f"Speech model not found at {MODEL_DIR}")
-    model = vosk.Model(str(MODEL_DIR))
+    return vosk.Model(str(MODEL_DIR))
+
+
+def make_recognizer(model, phrases: list[str]):
+    import vosk
     unknown = sorted({w for p in phrases for w in p.split() if model.vosk_model_find_word(w) < 0})
     if unknown:
         log(f"WARNING: the speech model does not know these words, so their phrases cannot be heard: {', '.join(unknown)}")
@@ -379,29 +398,56 @@ def result_phrase(raw: str) -> tuple[str, float]:
     return text, confidence
 
 
-def listen_microphone(commands: Commands) -> None:
+def find_microphone(wanted):
+    """The microphone whose name contains the given text (a number is used as it is); None = Windows' default."""
+    if not isinstance(wanted, str):
+        return wanted
     import sounddevice as sd
-    recognizer = make_recognizer(commands.phrases)
+    for index, device in enumerate(sd.query_devices()):
+        # hostapi 0 is the Windows interface that converts to the sample rate asked for.
+        if device["max_input_channels"] > 0 and device["hostapi"] == 0 and wanted.lower() in device["name"].lower():
+            return index
+    log(f'WARNING: no microphone called "{wanted}" was found; using the Windows default')
+    return None
+
+
+def listen_microphone(games: list[Commands]) -> None:
+    """Listens for the phrases of whichever game is in front; between games the last one's stay loaded."""
+    import sounddevice as sd
+    model = load_model()
+    recognizers = [make_recognizer(model, g.phrases) for g in games]
     audio: queue.Queue = queue.Queue()
 
     def on_audio(data, frames, when, status) -> None:
         audio.put(bytes(data))
 
-    device = commands.settings.get("input_device")
+    device = find_microphone(games[0].settings.get("input_device"))
     with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=1600, dtype="int16", channels=1,
                            device=device, callback=on_audio) as stream:
         name = sd.query_devices(stream.device, "input")["name"]
         log(f"Listening on: {name}")
         log("Ctrl+C to quit.")
+        current = 0
+        log(f"Phrases: {games[current].game.name}")
+        looked = 0.0
         while True:
-            if recognizer.AcceptWaveform(audio.get()):
-                text, confidence = result_phrase(recognizer.Result())
+            data = audio.get()
+            if len(games) > 1 and time.monotonic() - looked > 0.5:
+                looked = time.monotonic()
+                window = focused_window()
+                found = next((i for i, g in enumerate(games) if g.game.matches(*window)), current)
+                if found != current:
+                    current = found
+                    recognizers[current].Reset()
+                    log(f"Phrases: {games[current].game.name} ({window[0][:40]})")
+            if recognizers[current].AcceptWaveform(data):
+                text, confidence = result_phrase(recognizers[current].Result())
                 if text and "[unk]" not in text:
-                    commands.handle(text, confidence)
+                    games[current].handle(text, confidence)
 
 
 def listen_wav(commands: Commands, path: str) -> None:
-    recognizer = make_recognizer(commands.phrases)
+    recognizer = make_recognizer(load_model(), commands.phrases)
     with wave.open(path, "rb") as wav:
         if wav.getframerate() != SAMPLE_RATE or wav.getnchannels() != 1 or wav.getsampwidth() != 2:
             raise SystemExit("The WAV must be 16 kHz, mono, 16-bit")
@@ -426,18 +472,19 @@ def listen_text(commands: Commands) -> None:
         if not line.strip():
             break
         if line.strip().lower() not in commands.phrases:
-            log(f'"{line.strip()}" is not a phrase in commands.json')
+            log(f'"{line.strip()}" is not a phrase for {commands.game.name}')
         commands.handle(line)
         commands.last_fired = -1e9
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Voice commands that press Star Citizen keys.")
+    parser = argparse.ArgumentParser(description="Voice commands that press keys in games.")
     parser.add_argument("--dry-run", action="store_true", help="print what would be pressed; press nothing")
     parser.add_argument("--any-window", action="store_true", help="press keys in whatever window is focused")
     parser.add_argument("--text", action="store_true", help="type phrases instead of speaking (implies --dry-run)")
     parser.add_argument("--wav", help="recognise a 16 kHz mono WAV file instead of the microphone")
     parser.add_argument("--pack", help="voice pack folder name under packs/")
+    parser.add_argument("--game", help="use one game's phrases only (part of its name is enough)")
     parser.add_argument("--list-devices", action="store_true")
     args = parser.parse_args()
 
@@ -449,11 +496,23 @@ def main() -> None:
     config = json.loads((HERE / "commands.json").read_text(encoding="utf-8"))
     settings = config["settings"]
     pack = VoicePack(args.pack or settings["voice_pack"], settings)
-    commands = Commands(config, pack, dry_run=args.dry_run or args.text, any_window=args.any_window)
+    # Star Citizen first, then the games with a file of their own, then the one for any other game.
+    sources = [(Game({"name": "Star Citizen", "process": [settings["game_process"]], "window_title": settings["game_window_title"]}), config)]
+    for file in (HERE / "games").glob("*.json"):
+        data = json.loads(file.read_text(encoding="utf-8"))
+        sources.append((Game(data["game"]), data))
+    sources.sort(key=lambda source: not source[0].process)
+    if args.game:
+        sources = [source for source in sources if args.game.lower() in source[0].name.lower()]
+        if not sources:
+            raise SystemExit(f'No game called "{args.game}" in commands.json or games/')
+    games = [Commands(data, settings, game, pack, dry_run=args.dry_run or args.text, any_window=args.any_window)
+             for game, data in sources]
+    commands = games[0]
 
     have, total = pack.count()
     log(f"Voice pack: {pack.name} ({have} of {total} clips recorded)")
-    log(f"{len(commands.by_phrase)} command phrases" + (f', wake word "{settings["wake_word"]}"' if settings.get("wake_word") else ""))
+    log("Command phrases: " + ", ".join(f"{g.game.name} {len(g.by_phrase)}" for g in games) + (f', wake word "{settings["wake_word"]}"' if settings.get("wake_word") else ""))
     if commands.dry_run:
         log("DRY RUN: no keys will be pressed.")
     elif args.any_window:
@@ -465,7 +524,7 @@ def main() -> None:
         elif args.wav:
             listen_wav(commands, args.wav)
         else:
-            listen_microphone(commands)
+            listen_microphone(games)
     except KeyboardInterrupt:
         pass
 

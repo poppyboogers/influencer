@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Whale Diving — live scene</title>
+    <link rel="icon" href="data:," />
+    <!--
+      Standalone live 3D whale scene: /whale-scene.html
+      Loads characters/whale-diving/whale-diving.rigged.glb, swims it in place with a scripted
+      spine/fin/fluke cycle (no webcam, no mocap — this is not a mocap character), and toggles
+      between its normal texture and a glowing green digital-wireframe look (the look already used
+      for this scene's Runway hop prompts).
+      Keys: G toggle green wireframe, O orbit reset.
+      ?green    start in the green wireframe look
+      ?bare     hide the info/button overlay (for screenshots)
+    -->
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font: 13px ui-monospace, Consolas, monospace; color: #cde; }
+      body { display: flex; align-items: center; justify-content: center; }
+      /* Square stage, as large as fits the viewport either way. */
+      #stage { width: min(100vw, 100vh); height: min(100vw, 100vh); display: block; background: #04070b; }
+      #info { position: absolute; left: 10px; top: 10px; white-space: pre; text-shadow: 0 1px 2px #000; pointer-events: none; }
+      #bar { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 20px); }
+      #bar button { font: inherit; background: #10151c; color: #cde; border: 1px solid #456; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+      #bar a { font: inherit; background: #10151c; color: #cde; border: 1px solid #456; border-radius: 4px; padding: 4px 10px; text-decoration: none; }
+      #bar a:hover { border-color: #3f6; color: #3f6; }
+      #bar button.on { border-color: #3f6; color: #3f6; }
+      #bar label { display: flex; align-items: center; gap: 4px; background: #10151c; border: 1px solid #456; border-radius: 4px; padding: 4px 8px; }
+      #bar input[type="number"] { width: 4em; font: inherit; background: #04070b; color: #cde; border: 1px solid #456; border-radius: 3px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="info"></div>
+    <div id="bar">
+      <button id="greenBtn">Green wireframe (G)</button>
+      <button id="playBtn" class="on">Pause (Space)</button>
+      <label>Loop duration (s) <input id="durationInput" type="number" min="1" max="120" step="0.5" value="10" /></label>
+      <button id="saveBtn">Save animation</button>
+      <button id="pathBtn" class="on">Hide path (P)</button>
+      <button id="moveModeBtn" class="on">Move (T)</button>
+      <button id="rotateModeBtn">Rotate (R)</button>
+      <a id="poseEditorLink" href="/pose-editor.html?character=whale-diving" target="_blank">Open pose/keyframe editor &#8599;</a>
+    </div>
+    <script type="module" src="/src/whaleScene.ts"></script>
+  </body>
+</html>

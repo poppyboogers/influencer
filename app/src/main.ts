@@ -11,7 +11,7 @@ import { createHandTracker, type HandSample, type HandTracker } from './hands';
 import type { WrinkleConfig } from './wrinkles';
 import type { StreamSetup } from './lighting';
 import { createReactions } from './reactions';
-import { createScenes, GIFT_CLIP } from './scenes';
+import { createScenes, loadAnimatedLead, GIFT_CLIP } from './scenes';
 import { createClipPlayer } from './clips';
 import { createRigAvatar, type ArmPose, type HandPose, type RigPose } from './rigAvatar';
 import { OneEuro, Steady, clamp, ease } from './smoothing';
@@ -472,6 +472,9 @@ async function main() {
   const reactions = createReactions((file) => `${BASE}gifts/${file}`);
   // Video scenes (scenes.ts): the 1,000 coin and up gifts. ?scene=recoil (or brace, drift, or a gift's name) holds that lead-in's pose, for making its start frame.
   // Their clips (clips.ts) play over his picture, in place of him.
+  // The motorcycle lead-in is animated (built in the pose editor, not a single static pose): load
+  // its keyframes in before any gift can fire. Safe to skip if this character has none saved.
+  await loadAnimatedLead(characterUrl(character, `${characterId}/${characterId}.poses.json`));
   const scenes = createScenes(createClipPlayer(canvas, GIFT_CLIP, (file) => `${BASE}clips/${file}`));
   if (params.get('scene') && !scenes.hold(params.get('scene'))) console.warn(`There is no scene called "${params.get('scene')}".`);
   // What each gift does (docs/gift_scenarios.md). The 1-coin gifts fall into one shared pile
@@ -503,6 +506,10 @@ async function main() {
   const DROPS_UP_TO = 99;
   const SHOWS_FROM = 100;
   const SHOWS_UP_TO = 999;
+  // A gift in this price range with no scene of its own (its exact name isn't one of GIFT_LEAD's)
+  // plays Interstellar's instead, the built scene nearest its price - so any big gift does something.
+  const SCENE_DEFAULT_FROM = 8000;
+  const SCENE_DEFAULT_UP_TO = 14999;
   let knownGifts: Record<string, { name: string; coins: number; file: string }> = {};
   void fetch(`${BASE}gifts/gifts.json`)
     .then((r) => r.json())
@@ -526,13 +533,24 @@ async function main() {
     if (scene) return scene(gift);
     // Video scenes (scenes.ts), 1,000 coins and up: a lead-in in shot, then (once built) a clip.
     if (scenes.start(sceneName(gift.gift), gift.user)) return;
+    const coins = gift.coinsEach ?? knownGifts[sceneName(gift.gift)]?.coins;
+    if (coins !== undefined && coins >= SCENE_DEFAULT_FROM && coins <= SCENE_DEFAULT_UP_TO && scenes.start('interstellar', gift.user)) return;
     const show = showFor(gift.gift, gift.coinsEach);
     if (show) return reactions.show(sceneName(gift.gift), show.url, show.coins);
     const drop = dropFor(gift.gift, gift.coinsEach);
     if (drop) props.dropPicture(gift.count, drop.url, drop.coins);
   };
-  /** Whether a gift does anything yet: a scene of its own, or a drop. */
-  const giftDoes = (name: string, coins?: number) => sceneName(name) in giftScenes || scenes.has(sceneName(name)) || !!dropFor(name, coins) || !!showFor(name, coins);
+  /** Whether a gift does anything yet: a scene of its own, Interstellar as its price's default, or a drop. */
+  const giftDoes = (name: string, coins?: number) => {
+    const seen = coins ?? knownGifts[sceneName(name)]?.coins;
+    return (
+      sceneName(name) in giftScenes ||
+      scenes.has(sceneName(name)) ||
+      !!dropFor(name, coins) ||
+      !!showFor(name, coins) ||
+      (seen !== undefined && seen >= SCENE_DEFAULT_FROM && seen <= SCENE_DEFAULT_UP_TO)
+    );
+  };
   const giftFeed = streamSetup || params.has('gifts') ? listenForGifts(onGift) : null;
   // Test panel of TikTok's gifts as buttons (giftPanel.ts): G, or ?gifts in the address.
   const giftPanel = createGiftPanel(onGift, giftDoes);
@@ -544,7 +562,7 @@ async function main() {
     setTimeout(() => onGift({ user: 'test', gift, count: Number(count) || 1, coinsEach: null }), 1500);
   }
   // For checking from outside, like __ready; stream-preview.html sends its test panel's gifts through __gift.
-  Object.assign(window, { __props: props, __gift: onGift, __giftScenes: Object.keys(giftScenes), __giftDoes: giftDoes });
+  Object.assign(window, { __props: props, __gift: onGift, __giftScenes: Object.keys(giftScenes), __giftDoes: giftDoes, __avatar: avatar });
   if (params.has('bones')) avatar.toggleBones(); // same as pressing S
   // The app opens with the read-out and camera preview hidden (H shows them; the buttons always
   // stay). ?ui in the address opens with them showing.
@@ -706,10 +724,10 @@ async function main() {
   const CALIBRATE_AGAIN_MS = 2000;
   let calibrateAgain = 0;
 
-  // The gift test keys (Q W E R T Y U I O, and X) only work while the gift test panel is open, so that on a live
-  // stream no stray key press can drop a gift nobody sent, and so they never clash with the app's
-  // own keys. In the stream preview the panel belongs to the page around this one, which says so
-  // with __giftKeys.
+  // The gift test panel (giftPanel.ts) has a button for every gift; X (sweep test) only works while
+  // it is open, so that on a live stream no stray key press can trigger it, and so it never clashes
+  // with the app's own keys. In the stream preview the panel belongs to the page around this one,
+  // which says so with __giftKeys.
   // Testing only: the name of the sweep just played, in red at the top of the picture, above his head.
   const sweepLabel = document.createElement('div');
   sweepLabel.style.cssText =
@@ -723,7 +741,6 @@ async function main() {
     clearTimeout(sweepLabelOff);
     sweepLabelOff = window.setTimeout(() => (sweepLabel.style.opacity = '0'), 4000);
   };
-  let giftKeyGroup: 1 | 100 | 1000 = 1; // which gifts the test letter keys send
   const giftKeysOn = () => giftPanel.isOpen() || (window as { __giftKeys?: boolean }).__giftKeys === true;
   window.addEventListener('keydown', (e) => {
     // Ctrl / Alt / Windows combinations are the browser's (reload, switch tab), never ours.
@@ -736,66 +753,11 @@ async function main() {
       else giftPanel.toggle();
       return;
     }
-    if (giftKeysOn()) {
-      // Test keys, along the top row of letters; with Shift, ten at once. While the panel is open
-      // these take the key (so Y is a balloon here, not the helmet: V still swaps the helmet).
-      // 1 and 2 choose which gifts the letter keys send: 1 = the cheap gifts, 2 = the 100-coin group.
-      // 3 = the video scenes (1,000 coins and up).
-      if (key === '1' || key === '2' || key === '3') {
-        giftKeyGroup = key === '3' ? 1000 : key === '2' ? 100 : 1;
-        nameSweep(
-          giftKeyGroup === 1000
-            ? 'Keys: video scenes (Q Galaxy, W Fireworks, E Whale Diving, R Motorcycle, T Airplane, Y Sports Car, U Interstellar, I Rosa Nebula, O Rocket, P Lion, A Universe)'
-            : giftKeyGroup === 100
-              ? 'Keys: 100-coin gifts (Q Wanted Stars, W Tsar, E Hand Heart, R Game Controller, T Confetti)'
-              : 'Keys: 1-coin gifts',
-        );
-        return;
-      }
-      const count = e.shiftKey ? 10 : 1;
-      const send = (gift: string, coinsEach: number) => onGift({ user: 'test', gift, count, coinsEach });
-      const cheap: Record<string, () => void> = {
-        q: () => send('Rose', 1),
-        w: () => send('GG', 1),
-        e: () => send('TikTok', 1),
-        r: () => send('GOAT', 1),
-        t: () => send('Flame heart', 1),
-        y: () => send("You're awesome", 1),
-        u: () => send('Love you so much', 1),
-        i: () => send('Finger Heart', 5), // a 5-coin drop
-        o: () => send('Paper Crane', 99), // a 99-coin drop
-      };
-      // The 100-coin group, on the same keys.
-      const hundred: Record<string, () => void> = {
-        q: () => send('Wanted Stars', 100),
-        w: () => send('Tsar', 100),
-        e: () => send('Hand Heart', 100),
-        r: () => send('Game Controller', 100),
-        t: () => send('Confetti', 100),
-      };
-      // The video scenes, on the same keys (and A for the eleventh).
-      const sceneKeys: Record<string, () => void> = {
-        q: () => send('Galaxy', 1000),
-        w: () => send('Fireworks', 1088),
-        e: () => send('Whale Diving', 2150),
-        r: () => send('Motorcycle', 2988),
-        t: () => send('Airplane', 6000),
-        y: () => send('Sports Car', 7000),
-        u: () => send('Interstellar', 10000),
-        i: () => send('Rosa Nebula', 15000),
-        o: () => send('Rocket', 20000),
-        p: () => send('Lion', 29999),
-        a: () => send('Universe', 44999),
-      };
-      const test: Record<string, () => void> = {
-        ...(giftKeyGroup === 1000 ? sceneKeys : giftKeyGroup === 100 ? hundred : cheap),
-        // X plays the next sweep, in a fixed order; Shift+X plays the same one again. Its name is shown over his head.
-        x: () => {
-          const played = e.shiftKey ? props.sweepAgain() : props.sweepNext();
-          if (played) nameSweep(`${played.number} / ${played.of}  ${played.name}`);
-        },
-      };
-      if (test[key]) return test[key]();
+    if (giftKeysOn() && key === 'x') {
+      // X plays the next sweep, in a fixed order; Shift+X plays the same one again. Its name is shown over his head.
+      const played = e.shiftKey ? props.sweepAgain() : props.sweepNext();
+      if (played) nameSweep(`${played.number} / ${played.of}  ${played.name}`);
+      return;
     }
     if (key === 'c') report(`C pressed (face ${lastRaw ? 'seen' : 'not seen yet'})`);
     if (key === 'c') {
@@ -1325,6 +1287,20 @@ async function main() {
       }
     }
     avatar.setPose(pose, dt);
+    // A lead-in that wants more of him in shot, or stands him up and turns him round, eases the
+    // camera / his stance by the same weight as its pose.
+    const camTo = lead?.start.camera;
+    avatar.pullBack(camTo && lead ? lead.weight : 0, camTo?.distance ?? 0, camTo?.lookBelow ?? 0);
+    // An animated lead-in's own free-orbited shot (its keyframes' cameraFree), same weight as the rest of it.
+    const freeCamTo = lead?.start.cameraFree;
+    avatar.blendFreeCamera(freeCamTo && lead ? lead.weight : 0, freeCamTo?.position ?? [0, 0, 0], freeCamTo?.target ?? [0, 0, 0]);
+    const standTo = lead?.start.stance;
+    avatar.setStance(standTo && lead ? lead.weight : 0, standTo?.turn ?? 0, standTo?.forward ?? 0);
+    // A lead-in pose made in the pose editor: bone transforms sit on top of everything above.
+    avatar.applyBoneOverrides(lead?.start.boneOverrides ?? null, lead ? lead.weight : 0);
+    // Past halfway into a lead-in that wants the chair gone (an animated lead-in whose keyframes
+    // fade it early): hide it; otherwise it's part of the normal webcam shot.
+    avatar.setSeatVisible(!(lead && lead.weight > 0.5 && lead.start.hideSeat));
     // A slam shakes the camera. About half a model unit fills half the picture's height at the
     // character's distance, so the character moves as far as the props do.
     const shaken = props.shakeNow();

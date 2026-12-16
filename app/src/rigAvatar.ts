@@ -58,6 +58,11 @@ export interface RigAvatar {
   cameraFrom: Vec3 | null;
   /** The renderer, for things drawn over the finished picture (gift props). */
   renderer: THREE.WebGLRenderer;
+  /** The scene and camera, for the pose editor's own gizmos and bone markers. */
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  /** True when the rig file set its own default camera framing ("view"): the pose editor's generic human-scale pull-back should leave it alone instead of overriding it. */
+  hasCustomView: boolean;
   /** Names of the simulated soft parts, or '' when there are none. */
   softParts: string;
   /** How closed each hand is being read as, for the read-out ('' when no hand is tracked). */
@@ -76,6 +81,8 @@ export interface RigAvatar {
   setBehind(texture: THREE.Texture | null): boolean;
   /** Coloured lights from the sides of the picture (gift reactions), on the character and the seat, until changed; null for none. */
   setWash(lights: { colour: [number, number, number]; side: number }[] | null): void;
+  /** Debug/capture use: 0 shaded (default), 1 shaded + a green wireframe overlay, 2 wireframe only. */
+  setWireframe(mode: 0 | 1 | 2): void;
   /**
    * Pictures placed on or near the character this frame (gift reactions: a crown on the head, a
    * gift's picture floating above a shoulder). Each follows the part it is anchored to and always
@@ -88,8 +95,43 @@ export interface RigAvatar {
   setPictures(pictures: { key: string; url: string; anchor: 'head' | 'eyes' | 'rightShoulder' | 'leftShoulder'; width: number; lift: number; tilt: number; forward?: number; aside?: number; soft?: number }[]): void;
   /** Shakes the camera: moves it this far sideways and up (model units) for the frames drawn until it is set back to 0, 0. */
   shake(x: number, y: number): void;
+  /** Stream mode: eases the camera back from its close default toward `distance` / `lookBelow` (same units as StreamConfig.camera), `weight` 0 (the default) .. 1 (there). For a lead-in that needs to show more of him than the usual head-and-shoulders. No effect outside stream mode. */
+  pullBack(weight: number, distance: number, lookBelow: number): void;
+  /** Stream mode: eases the camera from its close default toward an exact free-orbited position/target (as saved by cameraState(), e.g. from an animated lead-in's keyframes), `weight` 0 (the default) .. 1 (there). For a lead-in whose shot does not fit the distance/lookBelow pullBack model. No effect outside stream mode. */
+  blendFreeCamera(weight: number, position: Vec3, target: Vec3): void;
+  /** Turns the whole body (from the hips down) this many radians round from facing the camera, and steps him this many model units along the new facing direction, `weight` 0 (as exported) .. 1 (there). For a lead-in that stands him up and walks him off; nothing poses the legs themselves, so they keep whatever bend they were modelled with. No effect without a hip bone. */
+  setStance(weight: number, turn: number, forward: number): void;
+  /** Pose editor use: every bone's name in the model. */
+  boneNames(): string[];
+  /** Pose editor use: the real bone, to attach a transform gizmo to directly; null if the model has no bone of that name. */
+  bone(name: string): THREE.Bone | null;
+  /** Pose editor use: puts every bone back to its rest transform (as loaded). One name, or all of them. */
+  resetBone(name?: string): void;
+  /**
+   * Blends each named bone from its rest transform toward the given local quaternion (and, for a
+   * bone also given a position, its position too), `weight` 0 (rest) .. 1 (there). For a lead-in
+   * pose made in the pose editor; null clears it (every such bone eases back to rest). Applied
+   * after setPose/setStance, the same way pullBack/setStance sit on top of it.
+   */
+  applyBoneOverrides(overrides: Record<string, { quaternion: [number, number, number, number]; position?: Vec3 }> | null, weight: number): void;
+  /** Pose editor use: shows / hides the flat seat picture behind him (stream mode only); returns the new state. */
+  setSeatVisible(visible: boolean): boolean;
+  /** Pose editor use: turns the orbit camera on or off (stream mode locks it off by default, since the flat seat picture only looks right from the one angle). */
+  setOrbitEnabled(enabled: boolean): void;
+  /** Pose editor use: Blender-style navigation (middle-drag orbits, right-drag / shift+middle-drag pans, wheel dollies), left button left free for picking bones and dragging gizmos. Turns the orbit camera on. */
+  enableFreeCamera(): void;
+  /** Pose editor use: the camera's current raw position and orbit target, for saving exactly as framed (a free-orbited shot does not fit the distance/lookBelow pullBack model at all). */
+  cameraState(): { position: Vec3; target: Vec3 };
+  /** Pose editor use: sets the camera to exactly this position/target, as saved by cameraState(). */
+  setCameraState(position: Vec3, target: Vec3): void;
+  /** Pose editor use: bypasses bloom/post-processing for render(), straight to the renderer — the
+   * composer's passes do not reliably carry an empty background's alpha through to the canvas, so
+   * a transparent clear (for the underlay reference-image feature) needs this to actually show. */
+  setPlainRender(on: boolean): void;
 }
 
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const JAW_OPEN = 0.45; // radians at jaw = 1
 const JAW_SIDE = 0.14; // radians of sideways jaw swing at jawSide = 1
 const JAW_FORWARD = 0.012; // model units of jaw thrust at jawForward = 1
@@ -188,12 +230,15 @@ export async function createRigAvatar(
   const bones = new Map<string, THREE.Bone>();
   /** Meshes that carry expression shapes (morph targets), made by the rig script. */
   const shapeMeshes: THREE.Mesh[] = [];
+  /** Every mesh in the model, for the debug/capture wireframe overlay below. */
+  const allMeshes: THREE.Mesh[] = [];
   gltf.scene.traverse((o) => {
     if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone);
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     // Posed limbs can leave the rest-pose bounding box; never cull the character.
     mesh.frustumCulled = false;
+    allMeshes.push(mesh);
     if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) shapeMeshes.push(mesh);
   });
   // Shapes named body... are corrections driven by the body pose (bodyShrugLeft), not face expressions.
@@ -207,6 +252,10 @@ export async function createRigAvatar(
     .map((name) => ({ name, first: name.split('_')[1], second: name.split('_')[2] }));
   const bodyShapes: Record<string, number> = {};
   const bone = (name: string) => bones.get(name) ?? null;
+  // Every bone's rest transform (whatever pose the model was exported in), for the pose editor's
+  // reset button and for blending a saved pose (applyBoneOverrides) in from rest by weight.
+  const boneRest = new Map<string, { quaternion: THREE.Quaternion; position: THREE.Vector3 }>();
+  for (const [name, b] of bones) boneRest.set(name, { quaternion: b.quaternion.clone(), position: b.position.clone() });
 
   const soft = createSoftBodies(gltf.scene, bones);
   await look.dress(gltf.scene, soft?.patch, {
@@ -218,20 +267,47 @@ export async function createRigAvatar(
   const overlay = createBoneOverlay(bones.values());
   scene.add(overlay.object);
 
+  // Debug/capture: a green wireframe copy of every mesh (same two-mesh trick as viewer.ts and
+  // whaleScene.ts), hidden by default. A SkinnedMesh clone shares the skeleton, so it deforms too.
+  const wireMeshes: THREE.Mesh[] = [];
+  for (const mesh of allMeshes) {
+    const wire = mesh.clone();
+    wire.material = new THREE.MeshBasicMaterial({ color: 0x29ff8c, wireframe: true, transparent: true, opacity: 0.6 });
+    wire.visible = false;
+    mesh.parent!.add(wire);
+    wireMeshes.push(wire);
+    soft?.patch(wire.material as THREE.Material);
+  }
+  function setWireframe(mode: 0 | 1 | 2) {
+    for (const mesh of allMeshes) mesh.visible = mode !== 2;
+    for (const wire of wireMeshes) wire.visible = mode !== 0;
+  }
+
   // Frame the head and upper body, where a webcam operator's motion shows.
   const head = bone('head');
+  // The root bone: nothing else turns or moves it, so its rest transform (whatever pose the model
+  // was exported in) is still there to turn/step him round from, for a lead-in that stands him up.
+  const hips = bone('hips');
+  const hipsRestQuaternion = hips?.quaternion.clone() ?? null;
+  const hipsRestPosition = hips?.position.clone() ?? null;
   // A character with "webcamHead" in its rig file can swap its helmet for the operator's own head.
   let webcamHeadConfig: WebcamHeadConfig | undefined;
   for (const b of bones.values()) webcamHeadConfig ??= b.userData.webcamHead;
   const webcamHead = webcamHeadConfig && head ? createWebcamHead(scene, gltf.scene, head, webcamHeadConfig) : null;
   const focus = head ? head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 1.6, 0);
   focus.y -= 0.22;
-  // A character with other proportions (a big head) sets its own framing: "view" in the rig file.
-  let view: { target?: Vec3; distance?: number } | undefined;
+  // A character with other proportions (a big head, or a whale far longer than it is tall) sets
+  // its own framing: "view" in the rig file. `position` places the camera explicitly (e.g. a
+  // broadside shot from the character's left, not the default front-on view along +z); `fov`/`far`
+  // narrow the lens toward a flatter, near-orthographic look for a long profile shot.
+  let view: { target?: Vec3; distance?: number; position?: Vec3; fov?: number; far?: number } | undefined;
   for (const b of bones.values()) view ??= b.userData.view;
   if (view?.target) focus.set(...view.target);
   controls.target.copy(focus);
-  camera.position.set(focus.x, focus.y + 0.05, focus.z + (view?.distance ?? 2.6));
+  if (view?.position) camera.position.set(...view.position);
+  else camera.position.set(focus.x, focus.y + 0.05, focus.z + (view?.distance ?? 2.6));
+  if (view?.fov) camera.fov = view.fov;
+  if (view?.far) camera.far = view.far;
   // ?look=x,y,z,distance,turn frames a close-up for checking: the point looked at, how far from it, degrees round to the side.
   const lookAt = new URLSearchParams(location.search).get('look')?.split(',').map(Number);
   if (lookAt?.length && lookAt.every(Number.isFinite)) {
@@ -241,7 +317,9 @@ export async function createRigAvatar(
     camera.position.set(x + Math.sin(angle) * distance, y, z + Math.cos(angle) * distance);
   }
   let cameraFrom: Vec3 | null = null;
-  if (stream && head) {
+  if (stream && head && !view) {
+    // A character whose rig sets its own "view" (proportions the generic webcam framing below
+    // doesn't fit, e.g. the whale) keeps that framing instead of being overridden by it.
     // A webcam on top of the monitor: close, wide, a little above the head and looking slightly down.
     const at = head.getWorldPosition(new THREE.Vector3());
     const cam = stream.config.camera;
@@ -937,18 +1015,23 @@ export async function createRigAvatar(
 
   const shakeBy = new THREE.Vector2();
   const cameraWas = new THREE.Vector3();
+  let forcePlainRender = false;
 
   return {
     hasFingers: !!(hands.left ?? hands.right)?.fingers.some(Boolean),
     armPerShoulder,
     cameraFrom,
     renderer,
+    scene,
+    camera,
+    hasCustomView: !!view,
     softParts: soft?.summary ?? '',
     handState: () => ({ left: fists.left?.state ?? '', right: fists.right?.state ?? '' }),
     shapeNames,
     webcamHead,
     setBehind: (texture) => look.setBehind(texture),
     setWash: (lights) => look.setWash(lights),
+    setWireframe,
     setPictures(pictures) {
       picturesNow = pictures;
       for (const p of pictures) {
@@ -1061,13 +1144,82 @@ export async function createRigAvatar(
         camera.translateX(shakeBy.x);
         camera.translateY(shakeBy.y);
         camera.updateMatrixWorld();
-        look.render(scene, camera);
+        if (forcePlainRender) renderer.render(scene, camera); else look.render(scene, camera);
         camera.position.copy(cameraWas);
         camera.updateMatrixWorld();
-      } else look.render(scene, camera);
+      } else if (forcePlainRender) renderer.render(scene, camera); else look.render(scene, camera);
     },
     shake(x, y) {
       shakeBy.set(x, y);
+    },
+    pullBack(weight, distance, lookBelow) {
+      if (!stream || !head) return;
+      const at = head.getWorldPosition(new THREE.Vector3());
+      const cam = stream.config.camera;
+      camera.position.set(at.x, at.y + cam.height, at.z + cam.distance + (distance - cam.distance) * weight);
+      controls.target.set(at.x, at.y - (cam.lookBelow + (lookBelow - cam.lookBelow) * weight), at.z);
+      controls.update();
+    },
+    blendFreeCamera(weight, position, target) {
+      if (!stream || !head) return;
+      const at = head.getWorldPosition(new THREE.Vector3());
+      const cam = stream.config.camera;
+      const baseX = at.x, baseY = at.y + cam.height, baseZ = at.z + cam.distance;
+      const targetX = at.x, targetY = at.y - cam.lookBelow, targetZ = at.z;
+      camera.position.set(baseX + (position[0] - baseX) * weight, baseY + (position[1] - baseY) * weight, baseZ + (position[2] - baseZ) * weight);
+      controls.target.set(targetX + (target[0] - targetX) * weight, targetY + (target[1] - targetY) * weight, targetZ + (target[2] - targetZ) * weight);
+      controls.update();
+    },
+    setStance(weight, turn, forward) {
+      if (!hips || !hipsRestQuaternion || !hipsRestPosition) return;
+      const yaw = turn * weight;
+      const q = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, yaw);
+      hips.quaternion.copy(hipsRestQuaternion).premultiply(q);
+      const dir = Z_AXIS.clone().applyQuaternion(q);
+      hips.position.copy(hipsRestPosition).addScaledVector(dir, forward * weight);
+    },
+    boneNames: () => [...bones.keys()],
+    bone: (name) => bones.get(name) ?? null,
+    resetBone(name) {
+      for (const [n, b] of bones) {
+        if (name && n !== name) continue;
+        const rest = boneRest.get(n);
+        if (!rest) continue;
+        b.quaternion.copy(rest.quaternion);
+        b.position.copy(rest.position);
+      }
+    },
+    applyBoneOverrides(overrides, weight) {
+      for (const [name, rest] of boneRest) {
+        const b = bones.get(name);
+        if (!b) continue;
+        const to = overrides?.[name];
+        if (!to) continue; // not part of this pose: leave whatever setPose/setStance already put there
+        const targetQ = new THREE.Quaternion(...to.quaternion);
+        b.quaternion.copy(rest.quaternion).slerp(targetQ, weight);
+        if (to.position) {
+          const targetP = new THREE.Vector3(...to.position);
+          b.position.copy(rest.position).lerp(targetP, weight);
+        }
+      }
+    },
+    setSeatVisible: (visible) => look.setSeatVisible(visible),
+    setPlainRender(on) {
+      forcePlainRender = on;
+    },
+    setOrbitEnabled(enabled) {
+      controls.enabled = enabled;
+    },
+    enableFreeCamera() {
+      controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+      controls.enablePan = true;
+      controls.enabled = true;
+    },
+    cameraState: () => ({ position: camera.position.toArray() as Vec3, target: controls.target.toArray() as Vec3 }),
+    setCameraState(position, target) {
+      camera.position.set(...position);
+      controls.target.set(...target);
+      controls.update();
     },
   };
 }

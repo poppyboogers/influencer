@@ -295,6 +295,8 @@ export interface StreamLens {
   setMask(texture: THREE.Texture): void;
   /** A picture to show behind the character and the seat, untouched by the lens (alpha = where it has anything); null for none. */
   setBehind(texture: THREE.Texture | null): void;
+  /** Shows / hides the flat seat picture (pose editor use: posing him clear of it). */
+  setSeatVisible(visible: boolean): void;
   /** Once a frame: the time in seconds and the monitor's light, for the grain and for tinting the seat. */
   update(time: number, light: [number, number, number]): void;
   resize(width: number, height: number): void;
@@ -318,6 +320,8 @@ export function createStreamLens(config: StreamConfig, seatUrl?: string, transpa
   u.uSeatOffset.value.set(...config.seat.offset);
   u.uShadow.value = config.seat.shadow;
   u.uKey.value = transparent ? 0 : 1;
+  let seatLoaded = false;
+  let seatWanted = true;
   if (seatUrl) {
     new THREE.TextureLoader().load(seatUrl, (texture) => {
       texture.colorSpace = THREE.NoColorSpace;
@@ -325,7 +329,8 @@ export function createStreamLens(config: StreamConfig, seatUrl?: string, transpa
       const image = texture.image as { width: number; height: number };
       u.uSeatAspect.value = image.width / image.height;
       u.tSeat.value = texture;
-      u.uSeatOn.value = 1;
+      seatLoaded = true;
+      u.uSeatOn.value = seatWanted ? 1 : 0;
     });
   }
   return {
@@ -336,6 +341,10 @@ export function createStreamLens(config: StreamConfig, seatUrl?: string, transpa
     setBehind(texture) {
       u.tBehind.value = texture;
       u.uBehindOn.value = texture ? 1 : 0;
+    },
+    setSeatVisible(visible) {
+      seatWanted = visible;
+      u.uSeatOn.value = seatLoaded && visible ? 1 : 0;
     },
     update(time, light) {
       u.uTime.value = time % 1000;

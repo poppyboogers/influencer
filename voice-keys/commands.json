@@ -8,7 +8,7 @@
     "command_gap_seconds": 1.0,
     "tap_seconds": 0.08,
     "volume": 1.0,
-    "input_device": null,
+    "input_device": "HyperX",
     "output_device": null,
     "beep_when_no_clip": true
   },

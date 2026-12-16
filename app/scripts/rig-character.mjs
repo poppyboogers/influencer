@@ -92,14 +92,19 @@ const jointEdits = fs.existsSync(jointsFile) ? JSON.parse(fs.readFileSync(joints
   const before = new Map(bones.map((b) => [b.name, { pos: b.pos, tail: b.tail }]));
   for (const b of bones) {
     const to = jointEdits[b.name];
-    if (!to) continue;
-    const from = before.get(b.name).pos;
-    b.pos = to;
-    const parent = bones.find((p) => p.name === b.parent);
-    if (parent?.tail && gap(before.get(parent.name).tail, from) < 0.05) parent.tail = to;
-    // A bone whose end is not another joint (a hand, a toe) keeps its length and direction.
-    const endsAtChild = bones.some((c) => c.parent === b.name && b.tail && gap(before.get(c.name).pos, before.get(b.name).tail) < 0.05);
-    if (b.tail && !endsAtChild) b.tail = b.tail.map((v, k) => v + to[k] - from[k]);
+    if (to) {
+      const from = before.get(b.name).pos;
+      b.pos = to;
+      const parent = bones.find((p) => p.name === b.parent);
+      if (parent?.tail && gap(before.get(parent.name).tail, from) < 0.05) parent.tail = to;
+      // A bone whose end is not another joint (a hand, a toe) keeps its length and direction.
+      const endsAtChild = bones.some((c) => c.parent === b.name && b.tail && gap(before.get(c.name).pos, before.get(b.name).tail) < 0.05);
+      if (b.tail && !endsAtChild) b.tail = b.tail.map((v, k) => v + to[k] - from[k]);
+    }
+    // A tip-only edit (a fin or fluke's own free end, saved under "<name>:tail") overrides the tail
+    // directly instead of rigidly following the bone's own pos.
+    const tailTo = jointEdits[`${b.name}:tail`];
+    if (tailTo) b.tail = tailTo;
   }
 }
 const boneIndex = new Map(bones.map((b, i) => [b.name, i]));

@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-python voice_keys.py %*
+".venv\Scripts\python.exe" voice_keys.py %*
 pause
