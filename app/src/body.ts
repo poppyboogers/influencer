@@ -34,7 +34,11 @@ export interface BodySample {
 }
 
 export interface BodyTracker {
-  detect(video: HTMLVideoElement, timestampMs: number): BodySample | null;
+  /**
+   * `realHands`: which of the operator's hands the hand tracker has really found. This tracker invents
+   * hands that are out of the picture, and an invented one must not count as covering a shoulder.
+   */
+  detect(video: HTMLVideoElement, timestampMs: number, realHands?: { left: boolean; right: boolean }): BodySample | null;
 }
 
 const VISIBLE = 0.6;
@@ -61,7 +65,7 @@ export async function createBodyTracker(): Promise<BodyTracker> {
   }
 
   return {
-    detect(video, timestampMs) {
+    detect(video, timestampMs, realHands = { left: true, right: true }) {
       const result = landmarker.detectForVideo(video, timestampMs);
       const lm = result.worldLandmarks?.[0];
       if (!lm) return null;
@@ -123,6 +127,7 @@ export async function createBodyTracker(): Promise<BodyTracker> {
         const [rx, ry] = inPicture(12);
         const reach = Math.hypot(lx - rx, ly - ry) * HAND_COVERS;
         for (let i = 15; i <= 22; i++) {
+          if (!(i % 2 ? realHands.left : realHands.right)) continue; // odd = left hand, even = right
           if ((lm[i].visibility ?? 0) < 0.5 || !inPictureAt(i)) continue;
           const [hx, hy] = inPicture(i);
           if (Math.hypot(hx - sx, hy - sy) < reach) return true;

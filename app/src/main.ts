@@ -1184,7 +1184,8 @@ async function main() {
       // Arms change more slowly than the face: run the body model on every other frame.
       if (bodyTracker && bodyOn && frameCount % 2 === 0) {
         const t1 = performance.now();
-        const body = bodyTracker.detect(video, now);
+        const isReal = (side: 'left' | 'right') => !handTracker || now - handAtWrist[side] < HAND_CONFIRMS_ARM_MS;
+        const body = bodyTracker.detect(video, now, { left: isReal('left'), right: isReal('right') });
         bodyMs = ease(bodyMs, performance.now() - t1, dt, 0.5);
         if (body) consumeBody(body, (now - lastBodyDetect) / 1000, now);
         lastBodyDetect = now;
@@ -1261,6 +1262,7 @@ async function main() {
     if (lead && lead.weight > 0) {
       const w = lead.weight;
       const to = lead.start;
+      pose.fromHips = 1 - w; // the scene poses were made with the hips still
       const mix = (from: number, target: number) => from + (target - from) * w;
       pose.yaw = mix(pose.yaw, to.yaw);
       pose.pitch = mix(pose.pitch, to.pitch);

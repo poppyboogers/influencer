@@ -43,6 +43,8 @@ export interface RigPose {
   rightHand: HandPose | null;
   /** null = torso not tracked: stand upright with relaxed shoulders. */
   torso: TorsoPose | null;
+  /** How much of the torso's motion pivots at the hips (see LIVE_SHARE): 1 or unset = live, 0 = the split scene poses were made with. */
+  fromHips?: number;
 }
 
 export interface RigAvatar {
@@ -137,8 +139,13 @@ const JAW_SIDE = 0.14; // radians of sideways jaw swing at jawSide = 1
 const JAW_FORWARD = 0.012; // model units of jaw thrust at jawForward = 1
 const NECK_SHARE = 0.35; // the neck takes this share of the head turn, the head the rest
 const CHEST_SHARE = 0.12;
-/** Of the torso's lean / bend / twist, the lower spine takes this share and the chest the rest. The hips stay put. */
+/** Of the torso's lean / bend / twist in a scene's pose, the lower spine takes this share and the chest the rest. The hips stay put. */
 const SPINE_SHARE = 0.45;
+/**
+ * The same for the live, webcam-driven torso: most of it turns at the hips, so the whole upper body
+ * swings over from the seat. With it all in the spine and chest he only folded below the neck.
+ */
+const LIVE_SHARE = { hips: 0.7, spine: 0.2 };
 /**
  * Shrugs. A shoulder rises partly by the shoulder bone swinging up and partly by the whole bone
  * lifting. Swinging alone folds the mesh between shoulder and neck, because the bone pivots
@@ -317,6 +324,11 @@ export async function createRigAvatar(
     camera.position.set(x + Math.sin(angle) * distance, y, z + Math.cos(angle) * distance);
   }
   let cameraFrom: Vec3 | null = null;
+  // The stream camera stays where it is put, like a real webcam, so he is seen to lean and move. In a
+  // scene's lead-in it follows his head instead (sceneWeight 0 .. 1), as those were framed that way.
+  const headAtRest = head ? head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+  let sceneWeight = 0;
+  const cameraAnchor = (b: THREE.Bone) => headAtRest.clone().lerp(b.getWorldPosition(new THREE.Vector3()), sceneWeight);
   if (stream && head && !view) {
     // A character whose rig sets its own "view" (proportions the generic webcam framing below
     // doesn't fit, e.g. the whale) keeps that framing instead of being overridden by it.
@@ -408,6 +420,24 @@ export async function createRigAvatar(
     });
     gltf.scene.updateMatrixWorld(true);
   }
+  // The torso's share at the hips, and what the thighs need to stay where they are while the hips turn.
+  const qHips = new THREE.Quaternion();
+  const qStance = new THREE.Quaternion();
+  const thighs = [bone('leftUpperLeg'), bone('rightUpperLeg')].filter((b) => b !== null).map((b) => ({ b, rest: b.quaternion.clone() }));
+  let hipsTurned = false;
+  /** Hips = the model's own rest, turned by the torso's share, then by a scene's stance. */
+  const placeHips = () => {
+    if (hips && hipsRestQuaternion) hips.quaternion.copy(hipsRestQuaternion).premultiply(qHips).premultiply(qStance);
+  };
+  const turnHips = (share: number) => {
+    qHips.setFromEuler(euler.set(torso.bend * share, torso.twist * share, -torso.lean * share, 'YXZ'));
+    placeHips();
+    const turned = share > 0;
+    if (!hipsRestQuaternion || (!turned && !hipsTurned)) return;
+    hipsTurned = turned;
+    const undo = hipsRestQuaternion.clone().invert().multiply(qHips.clone().invert()).multiply(hipsRestQuaternion);
+    for (const { b, rest } of thighs) b.quaternion.copy(rest).premultiply(undo);
+  };
   const vLift = new THREE.Vector3();
   const qLift = new THREE.Quaternion();
   function shrug(side: 'left' | 'right', amount: number) {
@@ -1070,12 +1100,17 @@ export async function createRigAvatar(
       return overlay.visible;
     },
     setPose(pose, dt) {
-      // Torso: ease toward the tracked pose, then bend the spine and chest from the fixed hips.
+      // Torso: ease toward the tracked pose, then turn the hips, spine and chest.
       const blend = 1 - Math.exp(-dt / (pose.torso ? 0.06 : 0.3));
       for (const key of Object.keys(torso) as (keyof TorsoPose)[]) {
         torso[key] += ((pose.torso?.[key] ?? 0) - torso[key]) * blend;
       }
-      qTorso.identity();
+      sceneWeight = 1 - (pose.fromHips ?? 1);
+      const live = hips ? 1 - sceneWeight : 0;
+      const hipShare = LIVE_SHARE.hips * live;
+      const spineShare = SPINE_SHARE + (LIVE_SHARE.spine - SPINE_SHARE) * live;
+      turnHips(hipShare);
+      qTorso.copy(qHips);
       const bendTorso = (b: THREE.Bone | null, share: number, headShare: number) => {
         if (!b) return;
         // The chest also follows the head a little, as it did before the torso was tracked.
@@ -1088,8 +1123,8 @@ export async function createRigAvatar(
         b.quaternion.setFromEuler(euler);
         qTorso.multiply(b.quaternion);
       };
-      bendTorso(spine, SPINE_SHARE, 0);
-      bendTorso(chest, spine ? 1 - SPINE_SHARE : 1, CHEST_SHARE);
+      bendTorso(spine, spineShare, 0);
+      bendTorso(chest, 1 - hipShare - (spine ? spineShare : 0), CHEST_SHARE);
       shrug('left', torso.shrugLeft);
       shrug('right', torso.shrugRight);
 
@@ -1154,7 +1189,7 @@ export async function createRigAvatar(
     },
     pullBack(weight, distance, lookBelow) {
       if (!stream || !head) return;
-      const at = head.getWorldPosition(new THREE.Vector3());
+      const at = cameraAnchor(head);
       const cam = stream.config.camera;
       camera.position.set(at.x, at.y + cam.height, at.z + cam.distance + (distance - cam.distance) * weight);
       controls.target.set(at.x, at.y - (cam.lookBelow + (lookBelow - cam.lookBelow) * weight), at.z);
@@ -1162,7 +1197,7 @@ export async function createRigAvatar(
     },
     blendFreeCamera(weight, position, target) {
       if (!stream || !head) return;
-      const at = head.getWorldPosition(new THREE.Vector3());
+      const at = cameraAnchor(head);
       const cam = stream.config.camera;
       const baseX = at.x, baseY = at.y + cam.height, baseZ = at.z + cam.distance;
       const targetX = at.x, targetY = at.y - cam.lookBelow, targetZ = at.z;
@@ -1173,9 +1208,9 @@ export async function createRigAvatar(
     setStance(weight, turn, forward) {
       if (!hips || !hipsRestQuaternion || !hipsRestPosition) return;
       const yaw = turn * weight;
-      const q = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, yaw);
-      hips.quaternion.copy(hipsRestQuaternion).premultiply(q);
-      const dir = Z_AXIS.clone().applyQuaternion(q);
+      qStance.setFromAxisAngle(Y_AXIS, yaw);
+      placeHips();
+      const dir = Z_AXIS.clone().applyQuaternion(qStance);
       hips.position.copy(hipsRestPosition).addScaledVector(dir, forward * weight);
     },
     boneNames: () => [...bones.keys()],

@@ -32,7 +32,7 @@ const TORSO_LENGTH = 0.5;
 /** Assumed horizontal field of view of the webcam, used only to judge leaning toward the camera. */
 const CAMERA_FOV = (60 * Math.PI) / 180;
 const CALIBRATION_FRAMES = 12;
-const LIMIT = { lean: 0.45, bend: [-0.3, 0.5], twist: 0.7, shrug: [-0.05, 0.32] } as const;
+const LIMIT = { lean: 0.3, bend: [-0.3, 0.5], twist: 0.7, shrug: [-0.05, 0.32] } as const;
 const SHRUG_DEAD_ZONE = 0.02;
 /**
  * Radians the measured torso angle must change before the avatar's torso moves at all, so tracking
